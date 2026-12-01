@@ -15,7 +15,7 @@ import { HttpService } from "@open-pioneer/http";
 import { PackageIntl } from "@open-pioneer/runtime";
 import { Coordinate } from "ol/coordinate";
 import { EventsKey } from "ol/events";
-import { createEmpty, extend, getArea, getCenter } from "ol/extent";
+import { createEmpty, extend, getCenter, getHeight, getWidth } from "ol/extent";
 import { Geometry } from "ol/geom";
 import OlMap from "ol/Map";
 import { unByKey } from "ol/Observable";
@@ -535,7 +535,7 @@ export class MapModel {
         }
 
         const center = getCenter(extent);
-        const isPoint = getArea(extent) === 0;
+        const isPoint = getWidth(extent) === 0 && getHeight(extent) === 0;
         const zoomLevel = isPoint
             ? (options?.pointZoom ?? DEFAULT_OL_POINT_ZOOM_LEVEL)
             : (options?.maxZoom ?? DEFAULT_OL_MAX_ZOOM_LEVEL);
