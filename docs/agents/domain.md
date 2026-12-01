@@ -12,11 +12,10 @@ How the agent workflow skills should read, and add to, the domain documentation 
 - **`src/packages/map/README.md`** and **`src/packages/map/internals.md`** describe the map package, which every other
   package builds on.
   The README is the published user documentation, `internals.md` the layer class hierarchy for contributors.
-- **`docs/` in https://github.com/open-pioneer/trails-starter** is the framework's user manual, fetched from GitHub.
-  Its `Glossary.md` is the framework vocabulary (app, package, service, site), which `CONTEXT.md` agrees with and
+- **https://open-pioneer.dev/trails-docs/** is the framework's user manual, fetched from the website.
+  Its `Glossary/` page is the framework vocabulary (app, package, service, site), which `CONTEXT.md` agrees with and
   extends with the mapping terms.
-  Its `reference/Package.md` documents `build.config.mjs`, and `reference/Services.md` the service layer.
-  The manual may be checked out next to this repository as `../trails-starter`, but do not rely on it.
+  Its `reference/Package/` page documents `build.config.mjs`, and `reference/Services/` the service layer.
 
 This repository uses the single-context layout: one `CONTEXT.md` at the root and one `docs/adr/` directory.
 There is no `CONTEXT-MAP.md` and there are no per-package `CONTEXT.md` files.

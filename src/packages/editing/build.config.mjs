@@ -18,8 +18,8 @@ export default defineBuildConfig({
     },
     properties: {
         /**
-         * See documentation "Providing helpers for package properties" in Open Pioneer "trails-starter"
-         * https://github.com/open-pioneer/trails-starter/blob/main/docs/reference/Services.md#providing-helpers-for-package-properties
+         * See "Providing helpers for package properties" in the Open Pioneer Trails documentation:
+         * https://open-pioneer.dev/trails-docs/reference/Services/#providing-helpers-for-package-properties
          */
         polygonStyle: {
             "fill-color": "rgba(255,255,255,0.4)",
