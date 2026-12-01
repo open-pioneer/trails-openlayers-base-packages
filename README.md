@@ -7,7 +7,7 @@ This repository is intended to manage various base packages for building applica
 
 - Samples: [latest](https://open-pioneer.github.io/trails-demo/openlayers-base-packages/latest) | [dev](https://open-pioneer.github.io/trails-demo/openlayers-base-packages/dev)
 - API Documentation: [latest](https://open-pioneer.github.io/trails-demo/openlayers-base-packages/latest/docs) | [dev](https://open-pioneer.github.io/trails-demo/openlayers-base-packages/dev/docs)
-- [User manual](https://github.com/open-pioneer/trails-starter/tree/main/docs)
+- [User manual](https://open-pioneer.dev/trails-docs/)
 
 ## Getting started
 
