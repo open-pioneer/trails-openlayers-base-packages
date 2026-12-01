@@ -8,7 +8,7 @@ This document defines the words the project uses for its own concepts.
 Where two words exist for the same thing, the preferred one is defined and the rejected ones are listed under _Avoid_.
 Use the preferred term in code, in commit messages, in issues, and in documentation.
 The framework's vocabulary (app, app package, Trails package, service, interface, reference, property, site) is
-defined in `docs/Glossary.md` of https://github.com/open-pioneer/trails-starter and in the `CONTEXT.md` of
+defined in the glossary at https://open-pioneer.dev/trails-docs/Glossary/ and in the `CONTEXT.md` of
 https://github.com/open-pioneer/trails-core-packages.
 The definitions here agree with both and add the words that only matter for the map packages.
 

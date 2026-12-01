@@ -36,7 +36,7 @@ $ pnpm test <PATH_TO_PACKAGE>
 $ pnpm test run
 ```
 
-For more details, consult the starter project's [Repository Guide](https://github.com/open-pioneer/trails-starter/blob/main/docs/RepositoryGuide.md).
+For more details, consult the [Repository Guide](https://open-pioneer.dev/trails-docs/RepositoryGuide/) of the Trails documentation.
 
 ## Branches
 

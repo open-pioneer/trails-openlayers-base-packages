@@ -18,7 +18,7 @@ ol-app/
 └── app.ts                      # Application entry point
 ```
 
-For more information about the contents of `app.ts` and `i18n`, consult the [official documentation](https://github.com/open-pioneer/trails-starter/tree/main/docs).
+For more information about the contents of `app.ts` and `i18n`, consult the [official documentation](https://open-pioneer.dev/trails-docs/).
 
 ## Map Configuration
 

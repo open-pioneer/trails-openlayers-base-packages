@@ -11,15 +11,15 @@ This file is the single source of truth for agents.
 
 ## Read next
 
-| Document                                                  | Read it when                                                                                                                                                                            |
-| --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [CONTEXT.md](CONTEXT.md)                                  | Always, before touching the code. Defines the project's words and the synonyms to avoid.                                                                                                |
-| `.claude/skills/map-package/SKILL.md`                     | Changing `map`: the registry, the map model, a layer class or the map container.                                                                                                        |
-| `.claude/skills/component/SKILL.md`                       | Writing or changing a mapping component: props, view model, component API, layer attributes, UI and accessibility rules.                                                                |
-| `.claude/skills/test/SKILL.md`                            | Writing or fixing a test.                                                                                                                                                               |
-| `src/packages/<name>/README.md`                           | Changing a package's public API or behavior. The README is published on npm, so it changes with the code.                                                                               |
-| `docs/` in https://github.com/open-pioneer/trails-starter | Framework questions: `reference/Package.md` for `build.config.mjs`, `reference/Services.md` for services. It may be checked out as `../trails-starter`; otherwise fetch it from GitHub. |
-| `docs/agents/`                                            | Running one of the engineering skills. See [Agent skills](#agent-skills).                                                                                                               |
+| Document                              | Read it when                                                                                                             |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| [CONTEXT.md](CONTEXT.md)              | Always, before touching the code. Defines the project's words and the synonyms to avoid.                                 |
+| `.claude/skills/map-package/SKILL.md` | Changing `map`: the registry, the map model, a layer class or the map container.                                         |
+| `.claude/skills/component/SKILL.md`   | Writing or changing a mapping component: props, view model, component API, layer attributes, UI and accessibility rules. |
+| `.claude/skills/test/SKILL.md`        | Writing or fixing a test.                                                                                                |
+| `src/packages/<name>/README.md`       | Changing a package's public API or behavior. The README is published on npm, so it changes with the code.                |
+| https://open-pioneer.dev/trails-docs/ | Framework questions: `reference/Package/` for `build.config.mjs`, `reference/Services/` for services.                    |
+| `docs/agents/`                        | Running one of the engineering skills. See [Agent skills](#agent-skills).                                                |
 
 ## Architecture
 
