@@ -8,3 +8,4 @@ export {
     type LegendItemComponentProps,
     type ListMode
 } from "./Legend";
+export { LayerLegend, type LayerLegendProps, hasLayerLegend } from "./LayerLegend";
