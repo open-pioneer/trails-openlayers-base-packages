@@ -1,11 +1,13 @@
 // SPDX-FileCopyrightText: 2023-2025 Open Pioneer project (https://github.com/open-pioneer)
 // SPDX-License-Identifier: Apache-2.0
 
-import { batch, reactive } from "@conterra/reactivity-core";
+import { batch, computed, reactive } from "@conterra/reactivity-core";
 import { createLogger, deprecated, isAbortError } from "@open-pioneer/core";
 import { ImageTile } from "ol";
+import type { Extent } from "ol/extent";
 import WMTSCapabilities from "ol/format/WMTSCapabilities";
 import TileLayer from "ol/layer/Tile";
+import { transformExtent } from "ol/proj";
 import type TileSourceType from "ol/source/Tile";
 import WMTS, { optionsFromCapabilities, Options as WMTSSourceOptions } from "ol/source/WMTS";
 import Tile from "ol/Tile";
@@ -27,6 +29,7 @@ import {
 import { LayerConfig } from "./shared/LayerConfig";
 import { getAttributions } from "./wmts/getAttributions";
 import { getLegendUrl } from "./wmts/getLegendUrl";
+import { getWgs84BoundingBox } from "./wmts/getWgs84BoundingBox";
 
 /**
  * Configuration options supported by {@link WMTSLayer}.
@@ -74,6 +77,16 @@ export class WMTSLayer extends AbstractLayer {
     #sourceOptions: Partial<WMTSSourceOptions>;
     #olSource = reactive<WMTS>();
     #legend = reactive<string | undefined>();
+    #wgs84BoundingBox = reactive<Extent | undefined>();
+    #extent = computed(() => {
+        const bbox = this.#wgs84BoundingBox.value;
+        const projection = this.nullableMap?.projection;
+        if (!bbox || !projection) {
+            return undefined;
+        }
+        // Densified, so the extent still covers edges that curve in the map projection.
+        return transformExtent(bbox, "EPSG:4326", projection, 8);
+    });
 
     #loadStarted = false;
 
@@ -141,6 +154,17 @@ export class WMTSLayer extends AbstractLayer {
     /** Legend URL from the service capabilities, if available. */
     override get legend(): string | undefined {
         return this.#legend.value;
+    }
+
+    /**
+     * The extent of the layer's data in the projection of the map.
+     *
+     * The extent is the `WGS84BoundingBox` that the service's capabilities declare for the layer.
+     * It is undefined while the capabilities are loading, when they declare no bounding box,
+     * or when the layer is not part of a map.
+     */
+    get extent(): Extent | undefined {
+        return this.#extent.value;
     }
 
     override get sublayers(): undefined {
@@ -242,6 +266,7 @@ export class WMTSLayer extends AbstractLayer {
         const activeStyleId = source.getStyle();
         const legendUrl = getLegendUrl(capabilities, this.name, activeStyleId);
         this.#legend.value = legendUrl;
+        this.#wgs84BoundingBox.value = getWgs84BoundingBox(capabilities, this.#name);
     }
 
     async #loadTile(tile: Tile, tileUrl: string): Promise<void> {
