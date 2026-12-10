@@ -31,6 +31,9 @@ export interface LegendEntryOptions {
 
     /** Whether the title of the given layer itself is shown; the titles of its children are always shown. */
     showRootTitle: boolean;
+
+    /** Whether hidden layers get legend items. If `false`, a hidden layer and its children are skipped. */
+    includeHiddenLayers: boolean;
 }
 
 /**
@@ -74,7 +77,11 @@ function collectLegendEntries(
     const attributes = layer.attributes.legend as LegendItemAttributes | undefined;
     const content = getLegendContent(layer, attributes);
     const listMode = getListMode(attributes?.listMode, layer.internal, !!content);
-    if (!layer.visible || listMode === "hide" || (!options.showBaseLayers && isBaseLayer(layer))) {
+    if (
+        (!options.includeHiddenLayers && !layer.visible) ||
+        listMode === "hide" ||
+        (!options.showBaseLayers && isBaseLayer(layer))
+    ) {
         return;
     }
 

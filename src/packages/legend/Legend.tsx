@@ -89,7 +89,11 @@ function LegendList(props: { map: MapModel; showBaseLayers: boolean }): ReactNod
         });
         layers.reverse(); // render topmost layer first
         return layers.flatMap((layer) =>
-            getLegendEntries(layer, { showBaseLayers, showRootTitle: true })
+            getLegendEntries(layer, {
+                showBaseLayers,
+                showRootTitle: true,
+                includeHiddenLayers: false
+            })
         );
     }, [map, showBaseLayers]);
 

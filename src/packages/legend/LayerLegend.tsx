@@ -25,9 +25,12 @@ export interface LayerLegendProps extends CommonComponentProps {
  *
  * It follows the same rules as the {@link Legend} and reads the same `legend` attribute.
  * The layer's own legend is shown without the layer's title.
- * A layer without a legend of its own shows the legends of its visible child layers instead, each under its title.
+ * A layer without a legend of its own shows the legends of its child layers instead, each under its title.
+ * Unlike the {@link Legend}, it ignores the visibility of the layer and its children.
  *
- * Nothing is rendered when the layer is not visible or has no legend.
+ * Nothing is rendered when there is no legend to show.
+ * This is the case when neither the layer nor any of its child layers has a legend, or when the `listMode` hides
+ * them.
  * Use {@link hasLayerLegend} to find out whether there is something to show.
  */
 export const LayerLegend: FC<LayerLegendProps> = (props) => {
@@ -57,12 +60,16 @@ export const LayerLegend: FC<LayerLegendProps> = (props) => {
  * Returns `true` if the {@link LayerLegend} of the given layer renders a legend.
  *
  * The result is reactive: called inside a reactive context, such as `useReactiveSnapshot()` or `computed()`,
- * it is re-evaluated when the layer's visibility, its legend or its children change.
+ * it is re-evaluated when the layer's legend or its children change.
  */
 export function hasLayerLegend(layer: AnyLayer): boolean {
     return getLayerLegendEntries(layer).length > 0;
 }
 
 function getLayerLegendEntries(layer: AnyLayer): LegendEntry[] {
-    return getLegendEntries(layer, { showBaseLayers: true, showRootTitle: false });
+    return getLegendEntries(layer, {
+        showBaseLayers: true,
+        showRootTitle: false,
+        includeHiddenLayers: true
+    });
 }

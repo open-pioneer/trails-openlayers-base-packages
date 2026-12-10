@@ -38,7 +38,7 @@ it("renders a custom legend component", async () => {
     expect(await screen.findByText("custom legend of roads")).toBeTruthy();
 });
 
-it("shows the legends of visible children under their titles when the layer has no legend", async () => {
+it("shows the legends of children under their titles when the layer has no legend", async () => {
     const group = createGroup("group", [
         createLayer("lakes", { legend: { imageUrl: IMAGE_URL } }),
         createLayer("rivers", { legend: { imageUrl: IMAGE_URL } }),
@@ -51,7 +51,7 @@ it("shows the legends of visible children under their titles when the layer has 
 
     await screen.findAllByRole("img");
     const items = screen.getAllByRole("listitem");
-    expect(items.map((item) => item.textContent)).toEqual(["rivers", "lakes"]);
+    expect(items.map((item) => item.textContent)).toEqual(["hidden", "rivers", "lakes"]);
 });
 
 it("hides the legends of children when the layer has a legend of its own", async () => {
@@ -96,13 +96,27 @@ it("shows the legend of a base layer", async () => {
     expect(screen.getByText("basemapLabel")).toBeTruthy();
 });
 
-it("renders nothing for a layer that is not visible", () => {
+it("shows the legend of a layer that is not visible", async () => {
     const layer = createLayer("roads", { legend: { imageUrl: IMAGE_URL } }, false);
 
-    const { container } = renderLegend(layer);
+    renderLegend(layer);
 
-    expect(container.querySelector(".layer-legend")).toBeNull();
-    expect(hasLayerLegend(layer)).toBe(false);
+    expect(await screen.findByRole("img")).toBeTruthy();
+    expect(hasLayerLegend(layer)).toBe(true);
+});
+
+it("shows the legends of all children of a hidden group", async () => {
+    const group = createGroup("group", [
+        createLayer("lakes", { legend: { imageUrl: IMAGE_URL } }),
+        createLayer("rivers", { legend: { imageUrl: IMAGE_URL } }, false)
+    ]);
+    group.setVisible(false);
+
+    renderLegend(group);
+
+    await screen.findAllByRole("img");
+    const items = screen.getAllByRole("listitem");
+    expect(items.map((item) => item.textContent)).toEqual(["rivers", "lakes"]);
 });
 
 it("renders nothing for a layer without a legend", () => {
@@ -112,18 +126,6 @@ it("renders nothing for a layer without a legend", () => {
 
     expect(container.querySelector(".layer-legend")).toBeNull();
     expect(hasLayerLegend(layer)).toBe(false);
-});
-
-it("reacts to changes in layer visibility", async () => {
-    const layer = createLayer("roads", { legend: { imageUrl: IMAGE_URL } }, false);
-    renderLegend(layer);
-
-    act(() => {
-        layer.setVisible(true);
-    });
-
-    expect(await screen.findByRole("img")).toBeTruthy();
-    expect(hasLayerLegend(layer)).toBe(true);
 });
 
 it("reacts to changes in layer legend attributes", async () => {
