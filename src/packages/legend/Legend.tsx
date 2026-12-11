@@ -1,24 +1,12 @@
 // SPDX-FileCopyrightText: 2023-2025 Open Pioneer project (https://github.com/open-pioneer)
 // SPDX-License-Identifier: Apache-2.0
 
-import { Box, Icon, Image, List, Text } from "@chakra-ui/react";
-import {
-    AnyLayer,
-    Layer,
-    MapModel,
-    MapModelProps,
-    isLayer,
-    useMapModelValue
-} from "@open-pioneer/map";
-import {
-    CommonComponentProps,
-    useCommonComponentProps,
-    classNames
-} from "@open-pioneer/react-utils";
+import { Box, List } from "@chakra-ui/react";
+import { AnyLayer, MapModel, MapModelProps, useMapModelValue } from "@open-pioneer/map";
+import { CommonComponentProps, useCommonComponentProps } from "@open-pioneer/react-utils";
 import { useReactiveSnapshot } from "@open-pioneer/reactivity";
-import { useIntl } from "open-pioneer:react-hooks";
-import { ComponentType, FC, ReactNode, useEffect, useMemo, useState } from "react";
-import { LuTriangleAlert } from "react-icons/lu";
+import { ComponentType, FC, ReactNode } from "react";
+import { getLegendEntries, LegendEntryItem } from "./LegendEntries";
 
 /**
  * Properties of a legend item React component.
@@ -94,11 +82,20 @@ export const Legend: FC<LegendProps> = (props) => {
 
 function LegendList(props: { map: MapModel; showBaseLayers: boolean }): ReactNode {
     const { map, showBaseLayers } = props;
-
-    const layers = useLayers(map);
-    const legendListItems: ReactNode[] = layers.map((layer) => {
-        return <LegendItem key={layer.id} layer={layer} showBaseLayers={showBaseLayers} />;
-    });
+    const entries = useReactiveSnapshot(() => {
+        const layers = map.layers.getLayers({
+            sortByDisplayOrder: true,
+            includeInternalLayers: true // internal status is handled by the list mode
+        });
+        layers.reverse(); // render topmost layer first
+        return layers.flatMap((layer) =>
+            getLegendEntries(layer, {
+                showBaseLayers,
+                showRootTitle: true,
+                includeHiddenLayers: false
+            })
+        );
+    }, [map, showBaseLayers]);
 
     return (
         <List.Root
@@ -108,197 +105,9 @@ function LegendList(props: { map: MapModel; showBaseLayers: boolean }): ReactNod
             listStyleType="none"
             gap={2}
         >
-            {legendListItems}
+            {entries.map((entry) => (
+                <LegendEntryItem key={entry.layer.id} entry={entry} />
+            ))}
         </List.Root>
-    );
-}
-
-function LegendItem(props: { layer: AnyLayer; showBaseLayers: boolean }): ReactNode {
-    const { layer, showBaseLayers } = props;
-    const { isVisible, isInternal } = useReactiveSnapshot(() => {
-        return {
-            isVisible: layer.visible,
-            isInternal: layer.internal
-        };
-    }, [layer]);
-    const childLayers = useChildLayers(layer);
-    const listModeProp = useListMode(layer);
-    const legendContent = useLegendContent(layer);
-    const listMode = getListMode(listModeProp, isInternal, !!legendContent);
-
-    if (!isVisible || listMode === "hide" || (!showBaseLayers && isBaseLayer(layer))) {
-        return;
-    }
-
-    // legend items for all child layers (sublayers or layers in a group)
-    let childItems: ReactNode[] = [];
-    if (listMode === "show") {
-        childItems = childLayers.map((child) => (
-            <LegendItem key={child.id} layer={child} showBaseLayers={showBaseLayers} />
-        ));
-    }
-    // listMode: hide/hide-children -> childItems stays empty
-
-    return (
-        <>
-            <LegendContent layer={layer} content={legendContent} />
-            {childItems}
-        </>
-    );
-}
-
-function LegendContent(props: { layer: AnyLayer; content: ReactNode }) {
-    const intl = useIntl();
-
-    const { layer, content } = props;
-    const baseLayer = isBaseLayer(layer);
-    return content ? (
-        <Box as="li" className={classNames("legend-item", `layer-${slug(layer.id)}`)}>
-            {baseLayer ? (
-                /* Render additional text, if layer is a configured basemap */
-                <Text as="b">{intl.formatMessage({ id: "basemapLabel" })}</Text>
-            ) : null}
-            {content}
-        </Box>
-    ) : undefined;
-}
-
-function LegendImage(props: { imageUrl: string; layer: AnyLayer }) {
-    const intl = useIntl();
-    const { layer, imageUrl } = props;
-    const title = useReactiveSnapshot(() => layer.title, [layer]);
-    const [isError, setIsError] = useState(false);
-    useEffect(() => {
-        setIsError(false);
-    }, [imageUrl]);
-
-    const content = useMemo(() => {
-        if (isError) {
-            return (
-                <Box>
-                    <Text>
-                        <Icon me={2}>
-                            <LuTriangleAlert />
-                        </Icon>
-                        {intl.formatMessage({ id: "fallbackLabel" })}
-                    </Text>
-                </Box>
-            );
-        }
-
-        return (
-            <Image
-                maxW="none"
-                maxH="none"
-                src={imageUrl}
-                alt={intl.formatMessage({ id: "altLabel" }, { layerName: title })}
-                className={"legend-item__image"}
-                onError={() => setIsError(true)}
-            />
-        );
-    }, [intl, title, imageUrl, isError]);
-
-    return (
-        <Box>
-            <Text>{title}</Text>
-            {content}
-        </Box>
-    );
-}
-
-/**
- * Resolves the content that would be rendered for the given layer.
- */
-function useLegendContent(layer: AnyLayer): ReactNode | undefined {
-    const legendAttributes = useLegendAttributes(layer);
-    const legendUrl = useReactiveSnapshot(() => layer.legend, [layer]);
-    return useMemo(() => {
-        let renderedComponent: ReactNode | undefined;
-        if (legendAttributes?.Component) {
-            renderedComponent = <legendAttributes.Component layer={layer} />;
-        } else if (legendAttributes?.imageUrl) {
-            renderedComponent = <LegendImage layer={layer} imageUrl={legendAttributes.imageUrl} />;
-        } else {
-            if (legendUrl) {
-                renderedComponent = <LegendImage layer={layer} imageUrl={legendUrl} />;
-            }
-        }
-        return renderedComponent;
-    }, [legendUrl, legendAttributes, layer]);
-}
-
-/** Returns the top level operational layers in render order (topmost layer first). */
-function useLayers(map: MapModel): Layer[] {
-    return useReactiveSnapshot(() => {
-        const layers =
-            map.layers.getLayers({
-                sortByDisplayOrder: true,
-                includeInternalLayers: true //internal status is handled by LegendItems
-            }) ?? [];
-        layers.reverse(); // render topmost layer first
-        return layers;
-    }, [map]);
-}
-
-/**
- * Returns the child layers (sublayers or layers belonging to a GroupLayer) of the given layer.
- * Layers are returned in render order (topmost layer first).
- */
-function useChildLayers(layer: AnyLayer): AnyLayer[] {
-    return (
-        useReactiveSnapshot(() => {
-            const childLayers = layer.children?.getItems({
-                includeInternalLayers: true //internal status is handled by LegendItems
-            });
-            if (!childLayers) {
-                return undefined;
-            }
-
-            childLayers.reverse(); // render topmost layer first
-            return childLayers;
-        }, [layer]) ?? []
-    );
-}
-
-function useLegendAttributes(layer: AnyLayer): LegendItemAttributes | undefined {
-    return useReactiveSnapshot(
-        () => layer.attributes.legend as LegendItemAttributes | undefined,
-        [layer]
-    );
-}
-
-function getListMode(
-    listModeProp: ListMode | undefined,
-    isInternal: boolean,
-    hasLegendContent: boolean
-): ListMode {
-    if (listModeProp) {
-        return listModeProp; // Explicit value wins
-    }
-    if (isInternal) {
-        return "hide";
-    }
-    if (hasLegendContent) {
-        return "hide-children";
-    }
-    return "show";
-}
-
-function isBaseLayer(layer: AnyLayer) {
-    return isLayer(layer) && layer.isBaseLayer;
-}
-
-function slug(id: string) {
-    return id
-        .toLowerCase()
-        .replace(/[^a-z0-9 -]/g, "")
-        .replace(/\s+/g, "-")
-        .replace(/-+/g, "-");
-}
-
-function useListMode(layer: AnyLayer): ListMode | undefined {
-    return useReactiveSnapshot(
-        () => (layer.attributes.legend as LegendItemAttributes | undefined)?.listMode,
-        [layer]
     );
 }

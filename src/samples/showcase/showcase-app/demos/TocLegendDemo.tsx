@@ -3,9 +3,10 @@
 
 import { Box, Text } from "@chakra-ui/react";
 import { computed } from "@conterra/reactivity-core";
-import { Legend } from "@open-pioneer/legend";
-import { Layer } from "@open-pioneer/map";
+import { LayerLegend, Legend } from "@open-pioneer/legend";
+import { Layer, useMapModelValue } from "@open-pioneer/map";
 import { FormattedRichMessage, SectionHeading, TitledSection } from "@open-pioneer/react-utils";
+import { useReactiveSnapshot } from "@open-pioneer/reactivity";
 import { Toc } from "@open-pioneer/toc";
 import { useIntl } from "open-pioneer:react-hooks";
 import { useId } from "react";
@@ -44,7 +45,13 @@ export function createTocAndLegendDemo({ currentIntl, mapModel }: SharedDemoOpti
 function TocLegendView() {
     const tocTitleId = useId();
     const legendTitleId = useId();
+    const layerLegendTitleId = useId();
     const intl = useIntl();
+    const map = useMapModelValue();
+    const adminAreas = useReactiveSnapshot(
+        () => map.layers.getLayerById("verwaltungsgebiete"),
+        [map]
+    );
 
     return (
         <>
@@ -81,6 +88,22 @@ function TocLegendView() {
                     <Legend showBaseLayers={true} />
                 </TitledSection>
             </Box>
+            {adminAreas && (
+                <Box pt={2} role="dialog" aria-labelledby={layerLegendTitleId}>
+                    <TitledSection
+                        title={
+                            <SectionHeading id={layerLegendTitleId} size="md" mb={2}>
+                                {intl.formatMessage(
+                                    { id: "demos.tocLegend.layerLegendTitle" },
+                                    { layerName: adminAreas.title }
+                                )}
+                            </SectionHeading>
+                        }
+                    >
+                        <LayerLegend layer={adminAreas} />
+                    </TitledSection>
+                </Box>
+            )}
         </>
     );
 }

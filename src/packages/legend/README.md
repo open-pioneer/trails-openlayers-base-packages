@@ -115,6 +115,46 @@ To show the legend for the active basemap, set the `showBaseLayers` prop to `tru
 <Legend map={map} showBaseLayers={true} />
 ```
 
+### Showing the legend of a single layer
+
+To show the legend of one layer, for example next to its entry in a table of contents, use the `LayerLegend`
+component with a reference to the layer:
+
+```jsx
+<LayerLegend layer={layer} />
+```
+
+The layer can be any layer of the map, including a sublayer or a base layer.
+`LayerLegend` follows the rules of `Legend` described above and reads the same `legend` attribute.
+It differs in three ways:
+
+- The layer's own legend image is shown without the layer's title, because the title is usually already shown next to it.
+- A layer without a legend of its own shows the legends of its child layers instead, each under its title.
+- The visibility of the layer and its children is ignored, so a hidden layer shows its legend too.
+  This includes a base layer that is not the active one.
+
+`LayerLegend` renders nothing when there is no legend to show.
+This is the case when neither the layer nor any of its child layers has a legend, or when the `listMode` hides them.
+To skip the surrounding UI in that case, call `hasLayerLegend(layer)`.
+The function is reactive, so it can be used inside `useReactiveSnapshot()`:
+
+```tsx
+import { hasLayerLegend, LayerLegend } from "@open-pioneer/legend";
+import { useReactiveSnapshot } from "@open-pioneer/reactivity";
+
+function LayerDetails({ layer }: { layer: AnyLayer }) {
+    const showLegend = useReactiveSnapshot(() => hasLayerLegend(layer), [layer]);
+    if (!showLegend) {
+        return null;
+    }
+    return (
+        <Box borderTopWidth="1px" pt={2}>
+            <LayerLegend layer={layer} />
+        </Box>
+    );
+}
+```
+
 ## License
 
 Apache-2.0 (see `LICENSE` file)
