@@ -27,7 +27,7 @@ catalog:
   "@emotion/react": ^11.14.0
   "@emotion/styled": ^11.14.1
   "@esri/arcgis-html-sanitizer": "^4.2.0"
-  "@formatjs/intl": ^6.2.1
+  "@formatjs/intl": ^6.1.5
   "@tanstack/react-table": ^8.21.3
   html2canvas: ^1.4.1
   jspdf: ^4.2.1
@@ -110,6 +110,11 @@ overrides:
   #  https://github.com/advisories/GHSA-g3hv-75wg-m249
   #  typedoc (0.28.20) depends on minimatch 10.x (see ignoreGhsas)
   "minimatch@>=11.0.0 <=11.0.1": "^11.0.2"
+
+  # pin formatjs/intl for now because of potential breaking change with type FormatNumberOptions
+  "@formatjs/intl": "6.1.5"
+  # to be removed after formatjs/intl update and release of @open-pioneer/runtime
+  "@formatjs/fast-memoize": 3.1.7
 
 allowUnusedPatches: true
 patchedDependencies:

@@ -237,10 +237,12 @@ function TableRows<Data extends object>({ table }: { table: TanstackTable<Data> 
  * Removed full Memoization on Resizing because it does not have an additional effect.
  */
 function MemoizedTableRows<Data extends object>({ table }: { table: TanstackTable<Data> }) {
+    const sortedRows = table.getSortedRowModel().rows;
+    const selectedRows = table.getSelectedRowModel().rows;
     const memoizedRows = useMemo(() => {
         return <TableRows table={table} />;
         // oxlint-disable-next-line react-hooks/exhaustive-deps
-    }, [table, table.getSortedRowModel().rows, table.getSelectedRowModel().rows]);
+    }, [table, sortedRows, selectedRows]);
     return memoizedRows;
 }
 
