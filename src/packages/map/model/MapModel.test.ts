@@ -204,6 +204,27 @@ describe("zoom", () => {
         }
         expect(zoomLevel2).toBeGreaterThan(zoomLevel2WithBuffer);
     });
+
+    it("should fit horizontal and vertical lines instead of using the point zoom level", async () => {
+        model = await create("foo", {});
+        const olMap = model.olMap;
+
+        const horizontalLine = new LineString([
+            [851890.680238, 6788133.616293],
+            [859419.420804, 6788133.616293]
+        ]);
+        model.zoom([horizontalLine], { pointZoom: 2 });
+        const horizontalZoom = olMap.getView().getZoom();
+        expect(horizontalZoom).toBeGreaterThan(2);
+
+        const verticalLine = new LineString([
+            [851890.680238, 6788133.616293],
+            [851890.680238, 6790407.617885]
+        ]);
+        model.zoom([verticalLine], { pointZoom: 2 });
+        const verticalZoom = olMap.getView().getZoom();
+        expect(verticalZoom).toBeGreaterThan(2);
+    });
 });
 
 describe("whenDisplayed", () => {
