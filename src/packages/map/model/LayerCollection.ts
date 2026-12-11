@@ -15,7 +15,6 @@ import OlBaseLayer from "ol/layer/Base";
 import { sourceId } from "open-pioneer:source-info";
 import { AbstractLayer } from "../layers/AbstractLayer";
 import { AbstractLayerBase } from "../layers/AbstractLayerBase";
-import type { AddLayerOptions } from "../layers/shared/AddLayerOptions";
 import { getRecursiveLayers } from "../layers/shared/getRecursiveLayers";
 import {
     ATTACH_TO_MAP,
@@ -25,6 +24,7 @@ import {
     GET_RAW_SUBLAYERS,
     SET_VISIBLE
 } from "../layers/shared/internals";
+import type { AddLayerOptions, MoveLayerOptions } from "../layers/shared/LayerPositionOptions";
 import type {
     LayerRetrievalOptions,
     RecursiveRetrievalOptions
@@ -140,6 +140,25 @@ export class LayerCollection {
 
             layer[ATTACH_TO_MAP](this.#map);
             this.#addLayer(layer, options);
+        });
+    }
+
+    /**
+     * Moves a top level operational layer to a new position in the display order.
+     *
+     * See {@link MoveLayerOptions} for the supported positions.
+     * A layer can move between the normal operational layers and the topmost layers.
+     *
+     * Moving a layer does not change its visibility.
+     * Moving a layer `"above"` or `"below"` itself does nothing.
+     *
+     * Throws an error if the layer is not a top level layer of this map, if it is a base layer, or if the reference
+     * layer is not a top level operational layer.
+     */
+    moveLayer(layer: Layer, options: MoveLayerOptions): void {
+        batch(() => {
+            checkLayerInstance(layer);
+            this.#moveLayer(layer, options);
         });
     }
 
@@ -383,7 +402,59 @@ export class LayerCollection {
         this.#map.olMap.addLayer(layer.olLayer);
     }
 
-    #getInsertionPos(layer: LayerType, options: AddLayerOptions | undefined): LayerPos {
+    /**
+     * Moves the given top level layer to a new position within the layer lists.
+     */
+    #moveLayer(layer: LayerType, options: MoveLayerOptions) {
+        const currentPos = this.#findLayerPos(layer);
+        if (!currentPos) {
+            throw new Error(
+                `Cannot move layer '${layer.id}': layer is not a top level layer of this map.`
+            );
+        }
+
+        if (currentPos.which === "base") {
+            throw new Error(
+                `Cannot move base layer '${layer.id}': only operational layers can be moved.`
+            );
+        }
+
+        // Guards JavaScript callers; the type of `options` excludes "base".
+        const at: string = options.at;
+        if (at === "base") {
+            throw new Error(`Cannot move operational layer '${layer.id}' to the base layers.`);
+        }
+
+        if (
+            (options.at === "above" || options.at === "below") &&
+            this.#getReference(options.reference) === layer
+        ) {
+            // Moving a layer above or below itself does nothing
+            return;
+        }
+
+        // Remove the layer first so the insertion index refers to the list without it.
+        const currentList = this.#getLayerList(currentPos);
+        currentList.splice(currentPos.index, 1);
+
+        let targetPos: LayerPos;
+        try {
+            targetPos = this.#getInsertionPos(layer, options, "move");
+        } catch (e) {
+            // Restore layer order in case of an error
+            currentList.splice(currentPos.index, 0, layer);
+            throw e;
+        }
+
+        // Insert layer at the target index
+        this.#getLayerList(targetPos).splice(targetPos.index, 0, layer);
+    }
+
+    #getInsertionPos(
+        layer: LayerType,
+        options: AddLayerOptions | undefined,
+        operation: "add" | "move" = "add"
+    ): LayerPos {
         switch (options?.at) {
             case undefined:
             case null:
@@ -401,7 +472,7 @@ export class LayerCollection {
                 const pos = this.#findLayerPos(reference);
                 if (!pos || pos.which === "base") {
                     // reference is not a top level operational layer -> throw error
-                    const errorMessage = this.#getInsertErrorMessage(layer, reference);
+                    const errorMessage = this.#getInsertErrorMessage(layer, reference, operation);
                     throw new Error(errorMessage);
                 }
 
@@ -575,8 +646,8 @@ export class LayerCollection {
         return undefined;
     }
 
-    #getInsertErrorMessage(layer: LayerType, reference: LayerType) {
-        let message: string = `Cannot add layer '${layer.id}'. Reference layer '${reference.id}' is not a top level operational layer.`;
+    #getInsertErrorMessage(layer: LayerType, reference: LayerType, operation: "add" | "move") {
+        let message: string = `Cannot ${operation} layer '${layer.id}'. Reference layer '${reference.id}' is not a top level operational layer.`;
 
         if (reference.isBaseLayer) {
             //is base layer

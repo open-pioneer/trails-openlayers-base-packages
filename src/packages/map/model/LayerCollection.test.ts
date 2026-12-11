@@ -12,7 +12,7 @@ import { createTestLayer, createTestOlLayer } from "@open-pioneer/map-test-utils
 import { createIntl } from "@open-pioneer/test-utils/vanilla";
 import { waitFor } from "@testing-library/dom";
 import { Group } from "ol/layer";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { GroupLayer } from "../layers/GroupLayer";
 import { SimpleLayer } from "../layers/SimpleLayer";
 import { AnyLayer, Layer } from "../layers/unions";
@@ -879,6 +879,217 @@ describe("adding and removing layers", () => {
     });
 });
 
+describe("moving layers", () => {
+    const INITIAL_ORDER = ["base1", "base2", "a", "b", "c", "t"];
+
+    it("moves a layer to the top", async () => {
+        const { model, layers } = await createMoveTestModel();
+        model.layers.moveLayer(layers.b!, { at: "top" });
+        expect(getDisplayOrder(model)).toEqual(["base1", "base2", "a", "c", "b", "t"]);
+    });
+
+    it("moves a layer to the bottom", async () => {
+        const { model, layers } = await createMoveTestModel();
+        model.layers.moveLayer(layers.b!, { at: "bottom" });
+        expect(getDisplayOrder(model)).toEqual(["base1", "base2", "b", "a", "c", "t"]);
+    });
+
+    it("moves a layer up above a reference", async () => {
+        const { model, layers } = await createMoveTestModel();
+        model.layers.moveLayer(layers.a!, { at: "above", reference: "c" });
+        expect(getDisplayOrder(model)).toEqual(["base1", "base2", "b", "c", "a", "t"]);
+    });
+
+    it("moves a layer up below a reference", async () => {
+        const { model, layers } = await createMoveTestModel();
+        model.layers.moveLayer(layers.a!, { at: "below", reference: "c" });
+        expect(getDisplayOrder(model)).toEqual(["base1", "base2", "b", "a", "c", "t"]);
+    });
+
+    it("moves a layer down above a reference", async () => {
+        const { model, layers } = await createMoveTestModel();
+        model.layers.moveLayer(layers.c!, { at: "above", reference: "a" });
+        expect(getDisplayOrder(model)).toEqual(["base1", "base2", "a", "c", "b", "t"]);
+    });
+
+    it("moves a layer down below a reference", async () => {
+        const { model, layers } = await createMoveTestModel();
+        model.layers.moveLayer(layers.c!, { at: "below", reference: "a" });
+        expect(getDisplayOrder(model)).toEqual(["base1", "base2", "c", "a", "b", "t"]);
+    });
+
+    it("moves a layer to the topmost layers", async () => {
+        const { model, layers } = await createMoveTestModel();
+        model.layers.moveLayer(layers.b!, { at: "topmost" });
+        expect(getDisplayOrder(model)).toEqual(["base1", "base2", "a", "c", "t", "b"]);
+    });
+
+    it("moves a topmost layer to the bottom", async () => {
+        const { model, layers } = await createMoveTestModel();
+        model.layers.moveLayer(layers.t!, { at: "bottom" });
+        expect(getDisplayOrder(model)).toEqual(["base1", "base2", "t", "a", "b", "c"]);
+    });
+
+    it("moves a topmost layer above a reference", async () => {
+        const { model, layers } = await createMoveTestModel();
+        model.layers.moveLayer(layers.t!, { at: "above", reference: "a" });
+        expect(getDisplayOrder(model)).toEqual(["base1", "base2", "a", "t", "b", "c"]);
+    });
+
+    it("keeps a topmost layer on top when moved to the topmost layers", async () => {
+        const { model, layers } = await createMoveTestModel();
+        model.layers.moveLayer(layers.t!, { at: "topmost" });
+        expect(getDisplayOrder(model)).toEqual(INITIAL_ORDER);
+    });
+
+    it("does nothing when moving a layer above itself", async () => {
+        const { model, layers } = await createMoveTestModel();
+        model.layers.moveLayer(layers.a!, { at: "above", reference: "a" });
+        expect(getDisplayOrder(model)).toEqual(INITIAL_ORDER);
+    });
+
+    it("does nothing when moving a layer below itself", async () => {
+        const { model, layers } = await createMoveTestModel();
+        model.layers.moveLayer(layers.a!, { at: "below", reference: "a" });
+        expect(getDisplayOrder(model)).toEqual(INITIAL_ORDER);
+    });
+
+    it("updates the z-index of the moved layer", async () => {
+        const { model, layers } = await createMoveTestModel();
+        const oldZIndex = await waitForZIndex(layers.a!);
+
+        model.layers.moveLayer(layers.a!, { at: "top" });
+        const newZIndex = await waitForUpdatedZIndex(layers.a!, oldZIndex);
+        expect(newZIndex).toBeGreaterThan(oldZIndex);
+        expectLayerOrder(model.layers.getLayers({ sortByDisplayOrder: true }));
+    });
+
+    it("notifies watchers once per move", async () => {
+        const { model, layers } = await createMoveTestModel();
+        let changed = 0;
+        watch(
+            () => [model.layers.getLayers({ sortByDisplayOrder: true })],
+            () => {
+                ++changed;
+            },
+            SYNC_DISPATCH
+        );
+
+        model.layers.moveLayer(layers.a!, { at: "topmost" });
+        expect(changed).toBe(1);
+    });
+
+    it("throws when moving a base layer to the operational layers", async () => {
+        const { model, layers } = await createMoveTestModel();
+        expect(() => model.layers.moveLayer(layers.base1!, { at: "top" })).toThrow(
+            "Cannot move base layer 'base1': only operational layers can be moved."
+        );
+        expect(getDisplayOrder(model)).toEqual(INITIAL_ORDER);
+    });
+
+    it("throws when moving a base layer to the topmost layers", async () => {
+        const { model, layers } = await createMoveTestModel();
+        expect(() => model.layers.moveLayer(layers.base1!, { at: "topmost" })).toThrow(
+            "Cannot move base layer"
+        );
+        expect(getDisplayOrder(model)).toEqual(INITIAL_ORDER);
+    });
+
+    it("throws when moving a base layer above an operational layer", async () => {
+        const { model, layers } = await createMoveTestModel();
+        expect(() =>
+            model.layers.moveLayer(layers.base1!, { at: "above", reference: "a" })
+        ).toThrow("Cannot move base layer");
+        expect(getDisplayOrder(model)).toEqual(INITIAL_ORDER);
+    });
+
+    it("throws when moving an operational layer to the base layers", async () => {
+        const { model, layers } = await createMoveTestModel();
+        // @ts-expect-error "base" is not a valid move target
+        expect(() => model.layers.moveLayer(layers.a!, { at: "base" })).toThrow(
+            "to the base layers"
+        );
+        expect(getDisplayOrder(model)).toEqual(INITIAL_ORDER);
+    });
+
+    it("throws when the reference is a base layer", async () => {
+        const { model, layers } = await createMoveTestModel();
+        expect(() =>
+            model.layers.moveLayer(layers.a!, { at: "above", reference: "base1" })
+        ).toThrow(
+            "Cannot move layer 'a'. Reference layer 'base1' is not a top level operational layer. Reference layer is a base layer."
+        );
+        expect(getDisplayOrder(model)).toEqual(INITIAL_ORDER);
+    });
+
+    it("throws when the reference is unknown", async () => {
+        const { model, layers } = await createMoveTestModel();
+        expect(() =>
+            model.layers.moveLayer(layers.a!, { at: "below", reference: "unknown" })
+        ).toThrow("Unknown reference layer 'unknown'.");
+        expect(getDisplayOrder(model)).toEqual(INITIAL_ORDER);
+    });
+
+    it("throws when moving a child layer", async () => {
+        const { model } = await createMoveTestModel();
+        const child = createTestLayer({
+            type: SimpleLayer,
+            id: "child",
+            title: "child",
+            olLayer: dummyLayer()
+        });
+        model.layers.addLayer(
+            createTestLayer({ type: GroupLayer, id: "group", title: "group", layers: [child] })
+        );
+        const orderBefore = getDisplayOrder(model);
+
+        expect(() => model.layers.moveLayer(child, { at: "top" })).toThrow(
+            "Cannot move layer 'child': layer is not a top level layer of this map."
+        );
+        expect(getDisplayOrder(model)).toEqual(orderBefore);
+    });
+
+    it("throws when moving a layer that is not in the map", async () => {
+        const { model } = await createMoveTestModel();
+        const removed = model.layers.removeLayer("b")!;
+        const neverAdded = createTestLayer({
+            type: SimpleLayer,
+            id: "never-added",
+            title: "never-added",
+            olLayer: dummyLayer()
+        });
+
+        expect(() => model.layers.moveLayer(removed, { at: "top" })).toThrow(
+            "Cannot move layer 'b': layer is not a top level layer of this map."
+        );
+        expect(() => model.layers.moveLayer(neverAdded, { at: "top" })).toThrow(
+            "Cannot move layer 'never-added': layer is not a top level layer of this map."
+        );
+
+        removed.destroy();
+        neverAdded.destroy();
+    });
+
+    it("throws when the reference is a child layer", async () => {
+        const { model, layers } = await createMoveTestModel();
+        const child = createTestLayer({
+            type: SimpleLayer,
+            id: "child",
+            title: "child",
+            olLayer: dummyLayer()
+        });
+        model.layers.addLayer(
+            createTestLayer({ type: GroupLayer, id: "group", title: "group", layers: [child] })
+        );
+        const orderBefore = getDisplayOrder(model);
+
+        expect(() => model.layers.moveLayer(layers.a!, { at: "above", reference: child })).toThrow(
+            "Cannot move layer 'a'. Reference layer 'child' is not a top level operational layer. Reference layer is child layer of a group."
+        );
+        expect(getDisplayOrder(model)).toEqual(orderBefore);
+    });
+});
+
 describe("base layers", () => {
     it("supports configuration and manipulation of base layers", async () => {
         model = await create("foo", {
@@ -1304,4 +1515,37 @@ function create(mapId: string, mapConfig: MapConfig) {
 
 function dummyLayer() {
     return createTestOlLayer();
+}
+
+/**
+ * Creates a map model with the layers `base1`, `base2` (base), `a`, `b`, `c` and `t` (topmost) in display order.
+ * Returns the model and its layers by id.
+ */
+async function createMoveTestModel() {
+    const layers: Record<string, Layer> = {};
+    const simpleLayer = (id: string, isBaseLayer = false) =>
+        (layers[id] = createTestLayer({
+            type: SimpleLayer,
+            id,
+            title: id,
+            olLayer: dummyLayer(),
+            isBaseLayer
+        }));
+
+    const model = await create("foo", {
+        layers: [
+            simpleLayer("base1", true),
+            simpleLayer("base2", true),
+            simpleLayer("a"),
+            simpleLayer("b"),
+            simpleLayer("c")
+        ]
+    });
+    onTestFinished(() => model.destroy());
+    model.layers.addLayer(simpleLayer("t"), { at: "topmost" });
+    return { model, layers };
+}
+
+function getDisplayOrder(model: MapModel) {
+    return model.layers.getLayers({ sortByDisplayOrder: true }).map((layer) => layer.id);
 }

@@ -67,8 +67,11 @@ export {
     type AddLayerOptions,
     type AddLayerOptionsAboveBelow,
     type AddLayerOptionsBase,
-    type AddLayerOptionsTopBottom
-} from "./layers/shared/AddLayerOptions";
+    type AddLayerOptionsTopBottom,
+    type MoveLayerOptions,
+    type MoveLayerOptionsAboveBelow,
+    type MoveLayerOptionsTopBottom
+} from "./layers/shared/LayerPositionOptions";
 export {
     type LayerRetrievalOptions,
     type RecursiveRetrievalOptions
