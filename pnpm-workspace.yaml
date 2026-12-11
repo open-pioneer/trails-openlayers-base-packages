@@ -99,17 +99,23 @@ overrides:
   "@zag-js/interact-outside": "1.47.0"
 
   # https://github.com/advisories/GHSA-mrv2-3pqr-j5jr
-  "dompurify@<=3.4.16": "^3.4.17"
+  # https://github.com/advisories/GHSA-qm7q-q8h9-jg8q
+  "dompurify@<=3.4.16": "^3.4.18"
 
   # https://github.com/advisories/GHSA-mrhx-c7xc-m3w5
   "zod@>=4.0.0 <4.6.6": "^4.6.6"
 
   # https://github.com/advisories/GHSA-3g3m-2fjr-6pw4
-  "glob@>=9.0.0 <=14.0.1": "^14.0.2"
+  # https://github.com/advisories/GHSA-qxr8-q827-836c
+  # https://github.com/advisories/GHSA-c6wh-w8c3-cv3g                 │
+  "glob@>=9.0.0 <=14.0.5": "^14.0.6"
 
-  #  https://github.com/advisories/GHSA-g3hv-75wg-m249
-  #  typedoc (0.28.20) depends on minimatch 10.x (see ignoreGhsas)
-  "minimatch@>=11.0.0 <=11.0.1": "^11.0.2"
+  # https://github.com/advisories/GHSA-g3hv-75wg-m249
+  # typedoc (0.28.20) depends on minimatch 10.x (see ignoreGhsas)
+  "minimatch@>=11.0.0 <=11.0.7": "^11.0.8"
+
+  # https://github.com/advisories/GHSA-w3gc-668g-rf8f
+  "cross-spawn@>=7.0.0 <7.1.1": "^7.1.1"
 
   # pin formatjs/intl for now because of potential breaking change with type FormatNumberOptions
   "@formatjs/intl": "6.1.5"
@@ -140,6 +146,7 @@ auditConfig:
   ignoreGhsas:
     # typedoc (0.28.20) depends on minimatch 10.x (see overrides)
     - GHSA-g3hv-75wg-m249
+    - GHSA-c859-jr93-m5j4
 
 permissions:
   "@parcel/watcher":
