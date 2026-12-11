@@ -107,7 +107,7 @@ function getLegendContent(
     if (attributes?.Component) {
         return { type: "component", Component: attributes.Component };
     }
-    const imageUrl = attributes?.imageUrl ?? layer.legend;
+    const imageUrl = attributes?.imageUrl || layer.legend;
     return imageUrl ? { type: "image", imageUrl } : undefined;
 }
 
