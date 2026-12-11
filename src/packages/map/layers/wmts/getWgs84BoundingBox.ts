@@ -13,9 +13,12 @@ export function getWgs84BoundingBox(
     capabilities: Record<string, any>,
     layerId: string
 ): Extent | undefined {
-    const layer = capabilities?.Contents?.Layer?.find(
-        (layer: any) => layer?.Identifier === layerId
-    );
+    const layers = capabilities?.Contents?.Layer;
+    if (!Array.isArray(layers)) {
+        return undefined;
+    }
+
+    const layer = layers.find((candidate: any) => candidate?.Identifier === layerId);
     const bbox: unknown = layer?.WGS84BoundingBox;
     return isExtent(bbox) ? bbox : undefined;
 }

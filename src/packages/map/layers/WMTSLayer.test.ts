@@ -11,7 +11,7 @@ import TileState from "ol/TileState";
 import { ViewStateLayerStateExtent } from "ol/View";
 import { Mock, afterEach, describe, expect, it, vi } from "vitest";
 import { MapModel } from "../model/MapModel";
-import { ATTACH_TO_MAP, LAYER_DEPS } from "./shared/internals";
+import { ATTACH_TO_MAP, DETACH_FROM_MAP, LAYER_DEPS } from "./shared/internals";
 import { WMTSLayer, WMTSLayerConfig } from "./WMTSLayer";
 
 const SIMPLE_WMTS_CAPAS = readFileSync(
@@ -193,6 +193,40 @@ it("provides the extent from the capabilities in the map projection", async () =
     expect(extent[1]).toBeCloseTo(minY!);
     expect(extent[2]).toBeCloseTo(maxX!);
     expect(extent[3]).toBeCloseTo(maxY!);
+});
+
+it("returns undefined for extent if the capabilities have no WGS84 bounding box", async () => {
+    const capabilities = WMTS_CAPAS_WITH_LEGEND.replace(
+        /<ows:WGS84BoundingBox>[\s\S]*?<\/ows:WGS84BoundingBox>/,
+        ""
+    );
+    const { layer } = createLayer({
+        title: "foo",
+        name: "wmts_nw_landbedeckung",
+        matrixSet: "EPSG_25832_12",
+        url: SERVICE_URL,
+        fetch: fetchStaticCapas(capabilities)
+    });
+
+    await vi.waitFor(() => {
+        expect(layer.loadState).toBe("loaded");
+    });
+    expect(layer.extent).toBeUndefined();
+});
+
+it("returns undefined for extent if layer is detached from the map", async () => {
+    const { layer } = createLayer({
+        title: "foo",
+        name: "wmts_nw_landbedeckung",
+        matrixSet: "EPSG_25832_12",
+        url: SERVICE_URL,
+        fetch: fetchStaticCapas(WMTS_CAPAS_WITH_LEGEND)
+    });
+    await vi.waitUntil(() => layer.extent);
+
+    layer[DETACH_FROM_MAP]();
+
+    expect(layer.extent).toBeUndefined();
 });
 
 describe("attributions", () => {

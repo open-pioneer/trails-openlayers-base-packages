@@ -25,3 +25,21 @@ it("returns undefined for a layer without a bounding box", () => {
     const capabilities = { Contents: { Layer: [{ Identifier: "layer" }] } };
     expect(getWgs84BoundingBox(capabilities, "layer")).toBeUndefined();
 });
+
+it("returns undefined when the parsed capabilities have no layer list", () => {
+    expect(getWgs84BoundingBox({ Contents: { Layer: {} } }, "layer")).toBeUndefined();
+});
+
+it.each([
+    ["too few coordinates", [1, 2, 3]],
+    ["non-numeric coordinate", [1, 2, "3", 4]],
+    ["non-finite coordinate", [1, 2, Number.NaN, 4]]
+])("returns undefined for a bounding box with %s", (_description, bbox) => {
+    const capabilities = {
+        Contents: {
+            Layer: [{ Identifier: "layer", WGS84BoundingBox: bbox }]
+        }
+    };
+
+    expect(getWgs84BoundingBox(capabilities, "layer")).toBeUndefined();
+});
