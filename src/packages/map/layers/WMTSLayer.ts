@@ -28,8 +28,8 @@ import {
 } from "./shared/internals";
 import { LayerConfig } from "./shared/LayerConfig";
 import { getAttributions } from "./wmts/getAttributions";
+import { DataExtent, getDataExtent } from "./wmts/getDataExtent";
 import { getLegendUrl } from "./wmts/getLegendUrl";
-import { getWgs84BoundingBox } from "./wmts/getWgs84BoundingBox";
 
 /**
  * Configuration options supported by {@link WMTSLayer}.
@@ -77,15 +77,15 @@ export class WMTSLayer extends AbstractLayer {
     #sourceOptions: Partial<WMTSSourceOptions>;
     #olSource = reactive<WMTS>();
     #legend = reactive<string | undefined>();
-    #wgs84BoundingBox = reactive<Extent | undefined>();
-    #extent = computed(() => {
-        const bbox = this.#wgs84BoundingBox.value;
+    #capabilitiesDataExtent = reactive<DataExtent | undefined>();
+    #dataExtent = computed(() => {
+        const dataExtent = this.#capabilitiesDataExtent.value;
         const projection = this.nullableMap?.projection;
-        if (!bbox || !projection) {
+        if (!dataExtent || !projection) {
             return undefined;
         }
         // Densified, so the extent still covers edges that curve in the map projection.
-        return transformExtent(bbox, "EPSG:4326", projection, 8);
+        return transformExtent(dataExtent.extent, dataExtent.projection, projection, 8);
     });
 
     #loadStarted = false;
@@ -157,14 +157,16 @@ export class WMTSLayer extends AbstractLayer {
     }
 
     /**
-     * The extent of the layer's data in the projection of the map.
+     * The area for which the service provides content for this layer, in the projection of the map.
      *
-     * The extent is the `WGS84BoundingBox` that the service's capabilities declare for the layer.
-     * It is undefined while the capabilities are loading, when they declare no bounding box,
+     * The extent is read from the service's capabilities: the layer's `BoundingBox` in the tile matrix set's CRS,
+     * then its `WGS84BoundingBox`, then the `BoundingBox` of the tile matrix set.
+     * It is approximate and may be larger than the area that actually contains data.
+     * It is undefined while the capabilities are loading, when they declare none of these boxes,
      * or when the layer is not part of a map.
      */
-    get extent(): Extent | undefined {
-        return this.#extent.value;
+    get dataExtent(): Extent | undefined {
+        return this.#dataExtent.value;
     }
 
     override get sublayers(): undefined {
@@ -266,7 +268,7 @@ export class WMTSLayer extends AbstractLayer {
         const activeStyleId = source.getStyle();
         const legendUrl = getLegendUrl(capabilities, this.name, activeStyleId);
         this.#legend.value = legendUrl;
-        this.#wgs84BoundingBox.value = getWgs84BoundingBox(capabilities, this.#name);
+        this.#capabilitiesDataExtent.value = getDataExtent(capabilities, this.#name, source);
     }
 
     async #loadTile(tile: Tile, tileUrl: string): Promise<void> {
