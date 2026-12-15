@@ -8,7 +8,7 @@ import WMTSCapabilities from "ol/format/WMTSCapabilities";
 import { get as getProjection } from "ol/proj";
 import WMTS, { optionsFromCapabilities } from "ol/source/WMTS";
 import { expect, it } from "vitest";
-import { getDataExtent } from "./getDataExtent";
+import { getBoundingBox } from "./getBoundingBox";
 
 const LAYER_ID = "layer-7328";
 const MATRIX_SET = "EPSG:3857";
@@ -20,7 +20,7 @@ const MATRIX_SET_BOUNDING_BOX = [
 
 it("prefers the layer's bounding box in the CRS of the source", () => {
     const capabilities = readCapabilities();
-    expect(readDataExtent(capabilities)).toEqual({
+    expect(readBoundingBox(capabilities)).toEqual({
         extent: LAYER_BOUNDING_BOX,
         projectionCode: "EPSG:3857"
     });
@@ -29,7 +29,7 @@ it("prefers the layer's bounding box in the CRS of the source", () => {
 it("falls back to the WGS84 bounding box without a layer bounding box", () => {
     const capabilities = readCapabilities();
     delete getLayer(capabilities).BoundingBox;
-    expect(readDataExtent(capabilities)).toEqual({
+    expect(readBoundingBox(capabilities)).toEqual({
         extent: LAYER_WGS84_BOUNDING_BOX,
         projectionCode: "EPSG:4326"
     });
@@ -38,7 +38,7 @@ it("falls back to the WGS84 bounding box without a layer bounding box", () => {
 it("ignores a layer bounding box in another CRS", () => {
     const capabilities = readCapabilities();
     getLayer(capabilities).BoundingBox[0].crs = "urn:ogc:def:crs:EPSG::4326";
-    expect(readDataExtent(capabilities)).toEqual({
+    expect(readBoundingBox(capabilities)).toEqual({
         extent: LAYER_WGS84_BOUNDING_BOX,
         projectionCode: "EPSG:4326"
     });
@@ -48,7 +48,7 @@ it("falls back to the bounding box of the tile matrix set", () => {
     const capabilities = readCapabilities();
     delete getLayer(capabilities).BoundingBox;
     delete getLayer(capabilities).WGS84BoundingBox;
-    expect(readDataExtent(capabilities)).toEqual({
+    expect(readBoundingBox(capabilities)).toEqual({
         extent: MATRIX_SET_BOUNDING_BOX,
         projectionCode: "EPSG:3857"
     });
@@ -59,19 +59,19 @@ it("returns undefined without any bounding box", () => {
     delete getLayer(capabilities).BoundingBox;
     delete getLayer(capabilities).WGS84BoundingBox;
     delete capabilities.Contents.TileMatrixSet[0].BoundingBox;
-    expect(getDataExtent(capabilities, LAYER_ID, createSource(capabilities))).toBeUndefined();
+    expect(getBoundingBox(capabilities, LAYER_ID, createSource(capabilities))).toBeUndefined();
 });
 
-function readDataExtent(
+function readBoundingBox(
     capabilities: Record<string, any>
 ): { extent: Extent; projectionCode: string | undefined } | undefined {
-    const dataExtent = getDataExtent(capabilities, LAYER_ID, createSource(capabilities));
-    if (!dataExtent) {
+    const boundingBox = getBoundingBox(capabilities, LAYER_ID, createSource(capabilities));
+    if (!boundingBox) {
         return undefined;
     }
     return {
-        extent: dataExtent.extent,
-        projectionCode: getProjection(dataExtent.projection)?.getCode()
+        extent: boundingBox.extent,
+        projectionCode: getProjection(boundingBox.projection)?.getCode()
     };
 }
 

@@ -175,7 +175,7 @@ it("allows switching of style, when supported in capabilities", async () => {
     expect(source.getStyle()).toBe("style=40");
 });
 
-it("provides the layer's bounding box from the capabilities as data extent", async () => {
+it("uses the layer's bounding box in the CRS of the tile matrix set", async () => {
     const fetch = fetchStaticCapas(SIMPLE_WMTS_CAPAS);
     const { layer } = createLayer({
         title: "foo",
@@ -184,14 +184,14 @@ it("provides the layer's bounding box from the capabilities as data extent", asy
         url: SERVICE_URL,
         fetch
     });
-    expect(layer.dataExtent).toBeUndefined();
+    expect(layer.boundingBox).toBeUndefined();
 
-    const extent = await vi.waitUntil(() => layer.dataExtent);
+    const extent = await vi.waitUntil(() => layer.boundingBox);
     const expected = [-20037508.342789, -6406581.708337, 20037508.342789, -3653545.667928];
     expected.forEach((coordinate, i) => expect(extent[i]).toBeCloseTo(coordinate));
 });
 
-it("provides the WGS84 bounding box as data extent in the map projection", async () => {
+it("falls back to the WGS84 bounding box, transformed into the map projection", async () => {
     const fetch = fetchStaticCapas(WMTS_CAPAS_WITH_LEGEND);
     const { layer } = createLayer({
         title: "foo",
@@ -200,9 +200,9 @@ it("provides the WGS84 bounding box as data extent in the map projection", async
         url: SERVICE_URL,
         fetch
     });
-    expect(layer.dataExtent).toBeUndefined();
+    expect(layer.boundingBox).toBeUndefined();
 
-    const extent = await vi.waitUntil(() => layer.dataExtent);
+    const extent = await vi.waitUntil(() => layer.boundingBox);
     const [minX, minY] = fromLonLat([5.72499, 50.1506]);
     const [maxX, maxY] = fromLonLat([9.53154, 52.602]);
     expect(extent[0]).toBeCloseTo(minX!);
@@ -211,7 +211,7 @@ it("provides the WGS84 bounding box as data extent in the map projection", async
     expect(extent[3]).toBeCloseTo(maxY!);
 });
 
-it("returns undefined for the data extent if the capabilities declare no bounding box", async () => {
+it("returns undefined for the bounding box if the capabilities declare no bounding box", async () => {
     const capabilities = WMTS_CAPAS_WITH_LEGEND.replace(
         /<ows:WGS84BoundingBox>[\s\S]*?<\/ows:WGS84BoundingBox>/,
         ""
@@ -227,10 +227,10 @@ it("returns undefined for the data extent if the capabilities declare no boundin
     await vi.waitFor(() => {
         expect(layer.loadState).toBe("loaded");
     });
-    expect(layer.dataExtent).toBeUndefined();
+    expect(layer.boundingBox).toBeUndefined();
 });
 
-it("returns undefined for the data extent if the layer is detached from the map", async () => {
+it("returns undefined for the bounding box if the layer is detached from the map", async () => {
     const { layer } = createLayer({
         title: "foo",
         name: "wmts_nw_landbedeckung",
@@ -238,11 +238,11 @@ it("returns undefined for the data extent if the layer is detached from the map"
         url: SERVICE_URL,
         fetch: fetchStaticCapas(WMTS_CAPAS_WITH_LEGEND)
     });
-    await vi.waitUntil(() => layer.dataExtent);
+    await vi.waitUntil(() => layer.boundingBox);
 
     layer[DETACH_FROM_MAP]();
 
-    expect(layer.dataExtent).toBeUndefined();
+    expect(layer.boundingBox).toBeUndefined();
 });
 
 describe("attributions", () => {

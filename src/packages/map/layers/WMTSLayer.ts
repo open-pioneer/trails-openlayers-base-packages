@@ -28,7 +28,7 @@ import {
 } from "./shared/internals";
 import { LayerConfig } from "./shared/LayerConfig";
 import { getAttributions } from "./wmts/getAttributions";
-import { DataExtent, getDataExtent } from "./wmts/getDataExtent";
+import { BoundingBox, getBoundingBox } from "./wmts/getBoundingBox";
 import { getLegendUrl } from "./wmts/getLegendUrl";
 
 /**
@@ -77,15 +77,15 @@ export class WMTSLayer extends AbstractLayer {
     #sourceOptions: Partial<WMTSSourceOptions>;
     #olSource = reactive<WMTS>();
     #legend = reactive<string | undefined>();
-    #capabilitiesDataExtent = reactive<DataExtent | undefined>();
-    #dataExtent = computed(() => {
-        const dataExtent = this.#capabilitiesDataExtent.value;
+    #capabilitiesBoundingBox = reactive<BoundingBox | undefined>();
+    #boundingBox = computed(() => {
+        const bbox = this.#capabilitiesBoundingBox.value;
         const projection = this.nullableMap?.projection;
-        if (!dataExtent || !projection) {
+        if (!bbox || !projection) {
             return undefined;
         }
         // Densified, so the extent still covers edges that curve in the map projection.
-        return transformExtent(dataExtent.extent, dataExtent.projection, projection, 8);
+        return transformExtent(bbox.extent, bbox.projection, projection, 8);
     });
 
     #loadStarted = false;
@@ -165,8 +165,8 @@ export class WMTSLayer extends AbstractLayer {
      * It is undefined while the capabilities are loading, when they declare none of these boxes,
      * or when the layer is not part of a map.
      */
-    get dataExtent(): Extent | undefined {
-        return this.#dataExtent.value;
+    get boundingBox(): Extent | undefined {
+        return this.#boundingBox.value;
     }
 
     override get sublayers(): undefined {
@@ -268,7 +268,7 @@ export class WMTSLayer extends AbstractLayer {
         const activeStyleId = source.getStyle();
         const legendUrl = getLegendUrl(capabilities, this.name, activeStyleId);
         this.#legend.value = legendUrl;
-        this.#capabilitiesDataExtent.value = getDataExtent(capabilities, this.#name, source);
+        this.#capabilitiesBoundingBox.value = getBoundingBox(capabilities, this.#name, source);
     }
 
     async #loadTile(tile: Tile, tileUrl: string): Promise<void> {

@@ -11,7 +11,7 @@ import { getWgs84BoundingBox } from "./getWgs84BoundingBox";
 /**
  * An extent together with the projection of its coordinates.
  */
-export interface DataExtent {
+export interface BoundingBox {
     extent: Extent;
     projection: ProjectionLike;
 }
@@ -28,28 +28,28 @@ export interface DataExtent {
  *    Without a layer `BoundingBox`, it is the `BoundingBox` of the tile matrix set, which is often much larger than the
  *    layer's content.
  */
-export function getDataExtent(
+export function getBoundingBox(
     capabilities: Record<string, unknown>,
     layerId: string,
     source: WMTS
-): DataExtent | undefined {
+): BoundingBox | undefined {
     const projection = source.getProjection();
     const tileGridExtent = source.getTileGrid()?.getExtent() ?? undefined;
-    const tileGridDataExtent =
+    const tileGridBoundingBox =
         tileGridExtent && projection ? { extent: tileGridExtent, projection } : undefined;
 
     if (
-        tileGridDataExtent &&
-        hasLayerBoundingBox(capabilities, layerId, tileGridDataExtent.projection)
+        tileGridBoundingBox &&
+        hasLayerBoundingBox(capabilities, layerId, tileGridBoundingBox.projection)
     ) {
-        return tileGridDataExtent;
+        return tileGridBoundingBox;
     }
 
     const wgs84BoundingBox = getWgs84BoundingBox(capabilities, layerId);
     if (wgs84BoundingBox) {
         return { extent: wgs84BoundingBox, projection: "EPSG:4326" };
     }
-    return tileGridDataExtent;
+    return tileGridBoundingBox;
 }
 
 function hasLayerBoundingBox(
