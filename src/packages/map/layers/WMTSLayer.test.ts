@@ -5,13 +5,13 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { HttpService } from "@open-pioneer/http";
 import { createTestLayer } from "@open-pioneer/map-test-utils";
-import { get as getProjection } from "ol/proj";
+import { fromLonLat, get as getProjection } from "ol/proj";
 import { Source } from "ol/source";
 import TileState from "ol/TileState";
 import { ViewStateLayerStateExtent } from "ol/View";
 import { Mock, afterEach, describe, expect, it, vi } from "vitest";
 import { MapModel } from "../model/MapModel";
-import { ATTACH_TO_MAP, LAYER_DEPS } from "./shared/internals";
+import { ATTACH_TO_MAP, DETACH_FROM_MAP, LAYER_DEPS } from "./shared/internals";
 import { WMTSLayer, WMTSLayerConfig } from "./WMTSLayer";
 
 const SIMPLE_WMTS_CAPAS = readFileSync(
@@ -175,6 +175,76 @@ it("allows switching of style, when supported in capabilities", async () => {
     expect(source.getStyle()).toBe("style=40");
 });
 
+it("uses the layer's bounding box in the CRS of the tile matrix set", async () => {
+    const fetch = fetchStaticCapas(SIMPLE_WMTS_CAPAS);
+    const { layer } = createLayer({
+        title: "foo",
+        name: "layer-7328",
+        matrixSet: "EPSG:3857",
+        url: SERVICE_URL,
+        fetch
+    });
+    expect(layer.boundingBox).toBeUndefined();
+
+    const extent = await vi.waitUntil(() => layer.boundingBox);
+    const expected = [-20037508.342789, -6406581.708337, 20037508.342789, -3653545.667928];
+    expected.forEach((coordinate, i) => expect(extent[i]).toBeCloseTo(coordinate));
+});
+
+it("falls back to the WGS84 bounding box, transformed into the map projection", async () => {
+    const fetch = fetchStaticCapas(WMTS_CAPAS_WITH_LEGEND);
+    const { layer } = createLayer({
+        title: "foo",
+        name: "wmts_nw_landbedeckung",
+        matrixSet: "EPSG_25832_12",
+        url: SERVICE_URL,
+        fetch
+    });
+    expect(layer.boundingBox).toBeUndefined();
+
+    const extent = await vi.waitUntil(() => layer.boundingBox);
+    const [minX, minY] = fromLonLat([5.72499, 50.1506]);
+    const [maxX, maxY] = fromLonLat([9.53154, 52.602]);
+    expect(extent[0]).toBeCloseTo(minX!);
+    expect(extent[1]).toBeCloseTo(minY!);
+    expect(extent[2]).toBeCloseTo(maxX!);
+    expect(extent[3]).toBeCloseTo(maxY!);
+});
+
+it("returns undefined for the bounding box if the capabilities declare no bounding box", async () => {
+    const capabilities = WMTS_CAPAS_WITH_LEGEND.replace(
+        /<ows:WGS84BoundingBox>[\s\S]*?<\/ows:WGS84BoundingBox>/,
+        ""
+    );
+    const { layer } = createLayer({
+        title: "foo",
+        name: "wmts_nw_landbedeckung",
+        matrixSet: "EPSG_25832_12",
+        url: SERVICE_URL,
+        fetch: fetchStaticCapas(capabilities)
+    });
+
+    await vi.waitFor(() => {
+        expect(layer.loadState).toBe("loaded");
+    });
+    expect(layer.boundingBox).toBeUndefined();
+});
+
+it("returns undefined for the bounding box if the layer is detached from the map", async () => {
+    const { layer } = createLayer({
+        title: "foo",
+        name: "wmts_nw_landbedeckung",
+        matrixSet: "EPSG_25832_12",
+        url: SERVICE_URL,
+        fetch: fetchStaticCapas(WMTS_CAPAS_WITH_LEGEND)
+    });
+    await vi.waitUntil(() => layer.boundingBox);
+
+    layer[DETACH_FROM_MAP]();
+
+    expect(layer.boundingBox).toBeUndefined();
+});
+
 describe("attributions", () => {
     it("supports explicit attributions via sourceOptions", async () => {
         const fetch = fetchStaticCapas(SIMPLE_WMTS_CAPAS);
@@ -233,7 +303,8 @@ function createLayer(options: WMTSLayerConfig & { fetch?: Mock; attach?: boolean
     const mapModel = {
         [LAYER_DEPS]: {
             httpService: httpService as HttpService
-        }
+        },
+        projection: getProjection("EPSG:3857")!
     } satisfies Partial<MapModel> as MapModel;
 
     const layer = createTestLayer({ type: WMTSLayer, ...wmtsOptions }, httpService);
