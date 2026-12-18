@@ -14,6 +14,7 @@ import { waitFor } from "@testing-library/dom";
 import { Group } from "ol/layer";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { GroupLayer } from "../layers/GroupLayer";
+import type { AddLayerOptions } from "../layers/shared/AddLayerOptions";
 import { SimpleLayer } from "../layers/SimpleLayer";
 import { AnyLayer, Layer } from "../layers/unions";
 import { WMSLayer } from "../layers/WMSLayer";
@@ -919,9 +920,31 @@ describe("moving layers", () => {
     });
 
     it("moves a layer to the topmost layers", async () => {
-        const { model, layers } = await createMoveTestModel();
+        const { model, layers, addLayer } = await createMoveTestModel();
         model.layers.moveLayer(layers.b!, { at: "topmost" });
         expect(getDisplayOrder(model)).toEqual(["base1", "base2", "a", "c", "t", "b"]);
+
+        // A new layer at the top stays below b, so b is one of the topmost layers.
+        addLayer("new", { at: "top" });
+        expect(getDisplayOrder(model)).toEqual(["base1", "base2", "a", "c", "new", "t", "b"]);
+    });
+
+    it("moves a layer above a topmost layer", async () => {
+        const { model, layers, addLayer } = await createMoveTestModel();
+        model.layers.moveLayer(layers.b!, { at: "above", reference: "t" });
+        expect(getDisplayOrder(model)).toEqual(["base1", "base2", "a", "c", "t", "b"]);
+
+        addLayer("new", { at: "top" });
+        expect(getDisplayOrder(model)).toEqual(["base1", "base2", "a", "c", "new", "t", "b"]);
+    });
+
+    it("moves a layer below a topmost layer", async () => {
+        const { model, layers, addLayer } = await createMoveTestModel();
+        model.layers.moveLayer(layers.b!, { at: "below", reference: "t" });
+        expect(getDisplayOrder(model)).toEqual(["base1", "base2", "a", "c", "b", "t"]);
+
+        addLayer("new", { at: "top" });
+        expect(getDisplayOrder(model)).toEqual(["base1", "base2", "a", "c", "new", "b", "t"]);
     });
 
     it("moves a topmost layer to the bottom", async () => {
@@ -931,9 +954,42 @@ describe("moving layers", () => {
     });
 
     it("moves a topmost layer above a reference", async () => {
-        const { model, layers } = await createMoveTestModel();
+        const { model, layers, addLayer } = await createMoveTestModel();
         model.layers.moveLayer(layers.t!, { at: "above", reference: "a" });
         expect(getDisplayOrder(model)).toEqual(["base1", "base2", "a", "t", "b", "c"]);
+
+        // A new topmost layer stays above c, so t left the topmost layers.
+        addLayer("new", { at: "topmost" });
+        expect(getDisplayOrder(model)).toEqual(["base1", "base2", "a", "t", "b", "c", "new"]);
+    });
+
+    it("moves a topmost layer below a reference", async () => {
+        const { model, layers, addLayer } = await createMoveTestModel();
+        model.layers.moveLayer(layers.t!, { at: "below", reference: "b" });
+        expect(getDisplayOrder(model)).toEqual(["base1", "base2", "a", "t", "b", "c"]);
+
+        addLayer("new", { at: "topmost" });
+        expect(getDisplayOrder(model)).toEqual(["base1", "base2", "a", "t", "b", "c", "new"]);
+    });
+
+    it("moves a topmost layer above another topmost layer", async () => {
+        const { model, layers, addLayer } = await createMoveTestModel();
+        addLayer("u", { at: "topmost" });
+        model.layers.moveLayer(layers.t!, { at: "above", reference: "u" });
+        expect(getDisplayOrder(model)).toEqual(["base1", "base2", "a", "b", "c", "u", "t"]);
+
+        addLayer("new", { at: "top" });
+        expect(getDisplayOrder(model)).toEqual(["base1", "base2", "a", "b", "c", "new", "u", "t"]);
+    });
+
+    it("moves a topmost layer below another topmost layer", async () => {
+        const { model, layers, addLayer } = await createMoveTestModel();
+        addLayer("u", { at: "topmost" });
+        model.layers.moveLayer(layers.u!, { at: "below", reference: "t" });
+        expect(getDisplayOrder(model)).toEqual(["base1", "base2", "a", "b", "c", "u", "t"]);
+
+        addLayer("new", { at: "top" });
+        expect(getDisplayOrder(model)).toEqual(["base1", "base2", "a", "b", "c", "new", "u", "t"]);
     });
 
     it("keeps a topmost layer on top when moved to the topmost layers", async () => {
@@ -1543,7 +1599,12 @@ async function createMoveTestModel() {
     });
     onTestFinished(() => model.destroy());
     model.layers.addLayer(simpleLayer("t"), { at: "topmost" });
-    return { model, layers };
+    const addLayer = (id: string, options: AddLayerOptions) => {
+        const layer = simpleLayer(id);
+        model.layers.addLayer(layer, options);
+        return layer;
+    };
+    return { model, layers, addLayer };
 }
 
 function getDisplayOrder(model: MapModel) {
