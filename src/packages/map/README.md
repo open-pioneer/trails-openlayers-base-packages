@@ -950,6 +950,7 @@ This point is especially important for the map model's central features:
 In those cases, the properties or methods provided by this package should always be used:
 
 - `map.layers.addLayer(layer)` and `map.layers.removeLayer(layer)` to add or remove layers
+- `map.layers.moveLayer(layer, { at: "above", reference })` to change the display order of a top level layer
 - `map.layers.getLayers()`, `map.layers.getBaseLayers()`, `map.layers.getOperationalLayers()` etc. to access (top-level) layers
 - `layer.setVisible(visible)` and `map.layers.activateBaseLayer(layerId)` to control visibility
 - `layer.updateAttributes()` and `layer.deleteAttribute()` to change a layer's custom attributes
