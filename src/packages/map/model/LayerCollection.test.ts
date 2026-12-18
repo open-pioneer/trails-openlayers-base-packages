@@ -14,7 +14,7 @@ import { waitFor } from "@testing-library/dom";
 import { Group } from "ol/layer";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { GroupLayer } from "../layers/GroupLayer";
-import type { AddLayerOptions } from "../layers/shared/AddLayerOptions";
+import type { AddLayerOptions } from "../layers/shared/LayerPositionOptions";
 import { SimpleLayer } from "../layers/SimpleLayer";
 import { AnyLayer, Layer } from "../layers/unions";
 import { WMSLayer } from "../layers/WMSLayer";
