@@ -5,12 +5,12 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { nextTick } from "@conterra/reactivity-core";
 import { HttpService } from "@open-pioneer/http";
-import { createTestLayer } from "@open-pioneer/map-test-utils";
+import { createTestLayer, setupMap } from "@open-pioneer/map-test-utils";
 import ImageLayer from "ol/layer/Image";
-import { get as getProjection } from "ol/proj";
+import { get as getProjection, transformExtent } from "ol/proj";
 import { Source } from "ol/source";
 import ImageWMS from "ol/source/ImageWMS";
-import { ViewStateLayerStateExtent } from "ol/View";
+import View, { ViewStateLayerStateExtent } from "ol/View";
 import { Mock, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MapModel } from "../model/MapModel";
 import { AbstractLayerBase } from "./AbstractLayerBase";
@@ -23,6 +23,19 @@ const WMS_NW_DGK5_CAPAS = readFileSync(
 );
 
 const SERVICE_URL = "https://example.com/wms-service";
+
+const BOUNDING_BOX_CAPAS = `<?xml version="1.0" encoding="UTF-8"?>
+    <WMS_Capabilities version="1.3.0" xmlns="http://www.opengis.net/wms">
+        <Service><Name>WMS</Name><Title>wms</Title></Service>
+        <Capability>
+            <Layer>
+                <Title>root</Title>
+                ${geographicBox(0, 40, 20, 60)}
+                <Layer><Name>west</Name><Title>west</Title>${geographicBox(6, 50, 7, 51)}</Layer>
+                <Layer><Name>east</Name><Title>east</Title>${geographicBox(7, 51, 8, 52)}</Layer>
+            </Layer>
+        </Capability>
+    </WMS_Capabilities>`;
 
 beforeEach(() => {
     vi.useFakeTimers();
@@ -597,6 +610,133 @@ describe("sublayers", () => {
         expect(sublayerIds).toContain("sublayer2");
         expect(sublayerIds).toContain("sublayer3");
     });
+
+    it("detaches and re-attaches internal sublayers with their layer", async () => {
+        const layer = createTestLayer({
+            type: WMSLayer,
+            title: "Layer",
+            url: SERVICE_URL,
+            fetchCapabilities: false,
+            sublayers: [
+                { name: "top", title: "top", internal: true },
+                {
+                    name: "group",
+                    title: "group",
+                    sublayers: [{ name: "nested", title: "nested", internal: true }]
+                }
+            ]
+        });
+        const { map } = await setupMap({ layers: [layer] });
+        const sublayers = layer.sublayers.getRecursiveLayers({ includeInternalLayers: true });
+        expect(sublayers).toHaveLength(3);
+
+        map.layers.removeLayer(layer);
+        expect(sublayers.map((sublayer) => sublayer.nullableMap)).toEqual([
+            undefined,
+            undefined,
+            undefined
+        ]);
+
+        map.layers.addLayer(layer);
+        for (const sublayer of sublayers) {
+            expect(sublayer.map).toBe(map);
+        }
+    });
+});
+
+describe("bounding box", () => {
+    it("unites the boxes of all configured sublayers, regardless of visibility", async () => {
+        const { layer } = await createMapLayer({
+            sublayers: [
+                { name: "west", title: "west" },
+                { name: "east", title: "east", visible: false }
+            ]
+        });
+        expect(round(layer.boundingBox)).toEqual(round(toWebMercator([6, 50, 8, 52])));
+    });
+
+    it("unites the child sublayers of an unnamed sublayer", async () => {
+        const { layer } = await createMapLayer({
+            sublayers: [{ title: "unnamed", sublayers: [{ name: "west", title: "west" }] }]
+        });
+        const unnamed = layer.sublayers.getSublayers()[0]!;
+        expect(round(unnamed.boundingBox)).toEqual(round(toWebMercator([6, 50, 7, 51])));
+        expect(round(layer.boundingBox)).toEqual(round(toWebMercator([6, 50, 7, 51])));
+    });
+
+    it("falls back to the root layer if no sublayer has a box", async () => {
+        vi.spyOn(console, "error").mockImplementation(() => undefined);
+        const { layer } = await createMapLayer({
+            sublayers: [{ name: "unknown", title: "unknown" }]
+        });
+        expect(layer.sublayers.getSublayers()[0]!.boundingBox).toBeUndefined();
+        expect(round(layer.boundingBox)).toEqual(round(toWebMercator([0, 40, 20, 60])));
+    });
+
+    it("is undefined without capabilities", async () => {
+        const fetch = vi.fn();
+        const layer = createTestLayer(
+            {
+                type: WMSLayer,
+                title: "Layer",
+                url: SERVICE_URL,
+                fetchCapabilities: false,
+                sublayers: [{ name: "west", title: "west" }]
+            },
+            { fetch }
+        );
+        await setupMap({ layers: [layer] });
+
+        expect(layer.boundingBox).toBeUndefined();
+        expect(layer.sublayers.getSublayers()[0]!.boundingBox).toBeUndefined();
+        expect(fetch).not.toHaveBeenCalled();
+    });
+
+    it("follows the projection of the map", async () => {
+        const { map, layer } = await createMapLayer({
+            sublayers: [{ name: "west", title: "west" }]
+        });
+        expect(round(layer.boundingBox)).toEqual(round(toWebMercator([6, 50, 7, 51])));
+
+        map.olMap.setView(new View({ projection: "EPSG:4326", center: [0, 0], zoom: 1 }));
+        await nextTick();
+
+        expect(round(layer.boundingBox)).toEqual(round([6, 50, 7, 51]));
+        expect(round(layer.sublayers.getSublayers()[0]!.boundingBox)).toEqual(
+            round([6, 50, 7, 51])
+        );
+    });
+
+    it("includes internal sublayers", async () => {
+        const { map, layer } = await createMapLayer({
+            sublayers: [
+                { name: "west", title: "west" },
+                { name: "east", title: "east", internal: true }
+            ]
+        });
+        const internal = layer.sublayers.getSublayers({ includeInternalLayers: true })[1]!;
+        expect(internal.nullableMap).toBe(map);
+        expect(round(internal.boundingBox)).toEqual(round(toWebMercator([7, 51, 8, 52])));
+        expect(round(layer.boundingBox)).toEqual(round(toWebMercator([6, 50, 8, 52])));
+    });
+
+    async function createMapLayer(config: Pick<WMSLayerConfig, "sublayers">) {
+        const layer = createTestLayer(
+            { type: WMSLayer, title: "Layer", url: SERVICE_URL, ...config },
+            { fetch: async () => new Response(BOUNDING_BOX_CAPAS) }
+        );
+        const { map } = await setupMap({ layers: [layer] });
+        await vi.waitFor(() => expect(layer.loadState).toBe("loaded"));
+        return { map, layer };
+    }
+
+    function round(extent: number[] | undefined) {
+        return extent?.map((coordinate) => Math.round(coordinate * 100) / 100);
+    }
+
+    function toWebMercator(extent: number[]) {
+        return transformExtent(extent, "EPSG:4326", "EPSG:3857", 8);
+    }
 });
 
 function createLayer(options: WMSLayerConfig & { fetch?: Mock; attach?: boolean }) {
@@ -631,6 +771,15 @@ function createLayer(options: WMSLayerConfig & { fetch?: Mock; attach?: boolean 
         mapModel,
         httpService
     };
+}
+
+function geographicBox(west: number, south: number, east: number, north: number) {
+    return `<EX_GeographicBoundingBox>
+        <westBoundLongitude>${west}</westBoundLongitude>
+        <eastBoundLongitude>${east}</eastBoundLongitude>
+        <southBoundLatitude>${south}</southBoundLatitude>
+        <northBoundLatitude>${north}</northBoundLatitude>
+    </EX_GeographicBoundingBox>`;
 }
 
 function mockFetch(capas: string) {

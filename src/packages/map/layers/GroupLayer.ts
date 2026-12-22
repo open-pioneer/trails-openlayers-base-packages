@@ -1,7 +1,9 @@
 // SPDX-FileCopyrightText: 2023-2025 Open Pioneer project (https://github.com/open-pioneer)
 // SPDX-License-Identifier: Apache-2.0
 
+import { computed } from "@conterra/reactivity-core";
 import { deprecated } from "@open-pioneer/core";
+import type { Extent } from "ol/extent";
 import { Group } from "ol/layer";
 // oxlint-disable-next-line @typescript-eslint/no-unused-vars
 import type { LayerFactory } from "../LayerFactory";
@@ -9,6 +11,7 @@ import { MapModel } from "../model/MapModel";
 import { INTERNAL_CONSTRUCTOR_TAG, InternalConstructorTag } from "../utils/InternalConstructorTag";
 import { AbstractLayer } from "./AbstractLayer";
 import { GroupLayerCollection } from "./group/GroupLayerCollection";
+import { unionExtents } from "./shared/boundingBox";
 import {
     ATTACH_TO_MAP,
     DETACH_FROM_MAP,
@@ -51,6 +54,9 @@ const deprecatedConstructor = deprecated({
  */
 export class GroupLayer extends AbstractLayer {
     #children: GroupLayerCollection;
+    #boundingBox = computed(() =>
+        unionExtents(this.#children[GET_RAW_LAYERS]().map((layer) => layer.boundingBox))
+    );
 
     /**
      * @deprecated Prefer using {@link LayerFactory.create} instead of calling the constructor directly
@@ -89,6 +95,13 @@ export class GroupLayer extends AbstractLayer {
 
     override get legend() {
         return undefined;
+    }
+
+    /**
+     * Covers the bounding boxes of all layers in this group.
+     */
+    override get boundingBox(): Extent | undefined {
+        return this.#boundingBox.value;
     }
 
     override get olSource() {

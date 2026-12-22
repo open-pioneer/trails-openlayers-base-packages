@@ -954,6 +954,33 @@ In those cases, the properties or methods provided by this package should always
 - `layer.setVisible(visible)` and `map.layers.activateBaseLayer(layerId)` to control visibility
 - `layer.updateAttributes()` and `layer.deleteAttribute()` to change a layer's custom attributes
 
+#### Bounding box of a layer
+
+Every layer and sublayer has the reactive property `boundingBox`.
+It is the bounding box of the layer's content, in the projection of the map.
+It is read from the service's metadata, so it is approximate and may be larger than the area that contains data.
+
+| Layer         | Bounding box                                                                             |
+| ------------- | ---------------------------------------------------------------------------------------- |
+| `WMSLayer`    | Covers all configured sublayers, visible or not. Without any, the service's root layer   |
+| `WMSSublayer` | Its layer in the capabilities, else an ancestor, else child layers, else child sublayers |
+| `WMTSLayer`   | Its layer in the capabilities, else the tile matrix set                                  |
+| `GroupLayer`  | Covers all layers of the group that have a bounding box                                  |
+| `SimpleLayer` | Always `undefined`                                                                       |
+
+The value is `undefined` while the capabilities are loading, if they declare no bounding box,
+if `fetchCapabilities` is `false`,
+or if the layer is not part of a map.
+A bounding box that cannot be represented in the map projection is skipped, for example a world-wide one in EPSG:25832.
+For WMS 1.3.0, register north-first projections with `+axis=neu`, as the map requests of OpenLayers need it as well.
+
+```ts
+const extent = layer.boundingBox;
+if (extent) {
+    map.olMap.getView().fit(extent);
+}
+```
+
 #### Layer classes
 
 This package currently provides five layer implementations: `SimpleLayer`, `WMSLayer`, `WMTSLayer`, `GroupLayer` and `WMSSublayer`.

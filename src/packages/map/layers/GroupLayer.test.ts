@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2023-2025 Open Pioneer project (https://github.com/open-pioneer)
 // SPDX-License-Identifier: Apache-2.0
 
-import { createTestLayer, createTestOlLayer } from "@open-pioneer/map-test-utils";
+import { createTestLayer, createTestOlLayer, setupMap } from "@open-pioneer/map-test-utils";
 import { Group } from "ol/layer";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { GroupLayer } from "./GroupLayer";
 import { SimpleLayer } from "./SimpleLayer";
 import { WMSLayer } from "./WMSLayer";
@@ -243,3 +243,44 @@ it("throws when adding the same child twice", () => {
         })
     ).toThrowErrorMatchingInlineSnapshot(`[Error: Duplicate item added to a unique collection]`);
 });
+
+it("unites the bounding boxes of its layers as they finish loading", async () => {
+    const first = createWmsLayer([6, 50, 7, 51]);
+    const second = createWmsLayer([7, 51, 8, 52]);
+    const group = createTestLayer({
+        type: GroupLayer,
+        title: "group",
+        layers: [
+            first.layer,
+            second.layer,
+            createTestLayer({ type: SimpleLayer, title: "simple", olLayer: createTestOlLayer() })
+        ]
+    });
+    await setupMap({ layers: [group], projection: "EPSG:4326" });
+    expect(group.boundingBox).toBeUndefined();
+
+    first.respond();
+    await vi.waitFor(() => expect(group.boundingBox).toEqual([6, 50, 7, 51]));
+
+    second.respond();
+    await vi.waitFor(() => expect(group.boundingBox).toEqual([6, 50, 8, 52]));
+});
+
+function createWmsLayer([minx, miny, maxx, maxy]: number[]) {
+    const response = Promise.withResolvers<Response>();
+    const layer = createTestLayer(
+        { type: WMSLayer, title: "wms", url: "https://example.com/wms" },
+        { fetch: async () => response.promise }
+    );
+    const capabilities = `<?xml version="1.0" encoding="UTF-8"?>
+        <WMT_MS_Capabilities version="1.1.1">
+            <Service><Name>OGC:WMS</Name><Title>wms</Title></Service>
+            <Capability>
+                <Layer>
+                    <Title>root</Title>
+                    <LatLonBoundingBox minx="${minx}" miny="${miny}" maxx="${maxx}" maxy="${maxy}"/>
+                </Layer>
+            </Capability>
+        </WMT_MS_Capabilities>`;
+    return { layer, respond: () => response.resolve(new Response(capabilities)) };
+}
