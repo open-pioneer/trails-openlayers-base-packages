@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<WMS_Capabilities version="1.3.0" xmlns="http://www.opengis.net/wms">
+    <Service>
+        <Name>WMS</Name>
+        <Title>Scale ranges</Title>
+    </Service>
+    <Capability>
+        <Layer>
+            <Title>Root</Title>
+            <Layer>
+                <Name>unlimited</Name>
+                <Title>Unlimited</Title>
+            </Layer>
+            <Layer>
+                <Name>zero</Name>
+                <Title>Zero</Title>
+                <MinScaleDenominator>0</MinScaleDenominator>
+                <MaxScaleDenominator>0</MaxScaleDenominator>
+            </Layer>
+            <Layer>
+                <Name>min-only</Name>
+                <Title>Min only</Title>
+                <MinScaleDenominator>1000</MinScaleDenominator>
+            </Layer>
+            <Layer>
+                <Name>max-only</Name>
+                <Title>Max only</Title>
+                <MaxScaleDenominator>50000</MaxScaleDenominator>
+            </Layer>
+            <Layer>
+                <Name>both</Name>
+                <Title>Both</Title>
+                <MinScaleDenominator>1000</MinScaleDenominator>
+                <MaxScaleDenominator>50000</MaxScaleDenominator>
+            </Layer>
+            <Layer>
+                <Name>group</Name>
+                <Title>Group</Title>
+                <MaxScaleDenominator>25000</MaxScaleDenominator>
+                <Layer>
+                    <Name>inherits</Name>
+                    <Title>Inherits</Title>
+                </Layer>
+                <Layer>
+                    <Name>wider</Name>
+                    <Title>Wider</Title>
+                    <MaxScaleDenominator>100000</MaxScaleDenominator>
+                </Layer>
+            </Layer>
+        </Layer>
+    </Capability>
+</WMS_Capabilities>
