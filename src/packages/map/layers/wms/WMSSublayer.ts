@@ -177,7 +177,7 @@ export class WMSSublayer extends AbstractLayerBase implements SublayerBaseType {
     /** @internal */
     override [DETACH_FROM_MAP](): void {
         super[DETACH_FROM_MAP]();
-        for (const sublayer of this.#sublayers.getSublayers()) {
+        for (const sublayer of this.#sublayers[GET_RAW_SUBLAYERS]()) {
             sublayer[DETACH_FROM_MAP]();
         }
     }

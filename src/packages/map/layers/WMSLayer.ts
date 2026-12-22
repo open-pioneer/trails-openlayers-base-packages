@@ -256,7 +256,7 @@ export class WMSLayer extends AbstractLayer {
     /** @internal */
     [ATTACH_TO_MAP](map: MapModel): void {
         super[ATTACH_TO_MAP](map);
-        for (const sublayer of this.#sublayers.getSublayers()) {
+        for (const sublayer of this.#sublayers[GET_RAW_SUBLAYERS]()) {
             sublayer[ATTACH_TO_MAP](map);
         }
 
@@ -266,7 +266,7 @@ export class WMSLayer extends AbstractLayer {
     /** @internal */
     [DETACH_FROM_MAP](): void {
         super[DETACH_FROM_MAP]();
-        for (const sublayer of this.#sublayers.getSublayers()) {
+        for (const sublayer of this.#sublayers[GET_RAW_SUBLAYERS]()) {
             sublayer[DETACH_FROM_MAP]();
         }
     }

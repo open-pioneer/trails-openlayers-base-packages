@@ -610,6 +610,38 @@ describe("sublayers", () => {
         expect(sublayerIds).toContain("sublayer2");
         expect(sublayerIds).toContain("sublayer3");
     });
+
+    it("detaches and re-attaches internal sublayers with their layer", async () => {
+        const layer = createTestLayer({
+            type: WMSLayer,
+            title: "Layer",
+            url: SERVICE_URL,
+            fetchCapabilities: false,
+            sublayers: [
+                { name: "top", title: "top", internal: true },
+                {
+                    name: "group",
+                    title: "group",
+                    sublayers: [{ name: "nested", title: "nested", internal: true }]
+                }
+            ]
+        });
+        const { map } = await setupMap({ layers: [layer] });
+        const sublayers = layer.sublayers.getRecursiveLayers({ includeInternalLayers: true });
+        expect(sublayers).toHaveLength(3);
+
+        map.layers.removeLayer(layer);
+        expect(sublayers.map((sublayer) => sublayer.nullableMap)).toEqual([
+            undefined,
+            undefined,
+            undefined
+        ]);
+
+        map.layers.addLayer(layer);
+        for (const sublayer of sublayers) {
+            expect(sublayer.map).toBe(map);
+        }
+    });
 });
 
 describe("bounding box", () => {
@@ -673,6 +705,19 @@ describe("bounding box", () => {
         expect(round(layer.sublayers.getSublayers()[0]!.boundingBox)).toEqual(
             round([6, 50, 7, 51])
         );
+    });
+
+    it("includes internal sublayers", async () => {
+        const { map, layer } = await createMapLayer({
+            sublayers: [
+                { name: "west", title: "west" },
+                { name: "east", title: "east", internal: true }
+            ]
+        });
+        const internal = layer.sublayers.getSublayers({ includeInternalLayers: true })[1]!;
+        expect(internal.nullableMap).toBe(map);
+        expect(round(internal.boundingBox)).toEqual(round(toWebMercator([7, 51, 8, 52])));
+        expect(round(layer.boundingBox)).toEqual(round(toWebMercator([6, 50, 8, 52])));
     });
 
     async function createMapLayer(config: Pick<WMSLayerConfig, "sublayers">) {
