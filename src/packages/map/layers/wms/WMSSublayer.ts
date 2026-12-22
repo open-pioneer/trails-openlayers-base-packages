@@ -15,6 +15,7 @@ import { unionExtents } from "../shared/boundingBox";
 import {
     ATTACH_TO_MAP,
     ATTACH_TO_PARENT,
+    CHECK_EFFECTIVE_VISIBILITY,
     DETACH_FROM_MAP,
     GET_RAW_SUBLAYERS,
     SET_LEGEND
@@ -24,6 +25,7 @@ import { SublayerBaseType } from "../shared/SublayerBaseType";
 import { SublayersCollection } from "../shared/SublayersCollection";
 import { WMSLayer } from "../WMSLayer";
 import { getBoundingBox } from "./getBoundingBox";
+import type { ScaleDenominators } from "./getScaleDenominators";
 
 /**
  * Configuration options to construct the sublayers of a {@link WMSLayer}.
@@ -42,6 +44,10 @@ export interface WMSSublayerConfig extends LayerBaseConfig {
 }
 
 export const SET_SUBLAYER_LOAD_INFO = Symbol("SET_SUBLAYER_LOAD_INFO");
+export const SET_SCALE_DENOMINATORS = Symbol("SET_SCALE_DENOMINATORS");
+
+/** The standardized pixel size of the WMS specification. */
+const PIXEL_SIZE_IN_METERS = 0.00028;
 
 /**
  * Represents a sublayer of a {@link WMSLayer}.
@@ -70,6 +76,19 @@ export class WMSSublayer extends AbstractLayerBase implements SublayerBaseType {
             ownBoundingBox ??
             unionExtents(this.#sublayers[GET_RAW_SUBLAYERS]().map((child) => child.boundingBox))
         );
+    });
+    #scaleDenominators = reactive<ScaleDenominators>({});
+    #visibleInScale = computed(() => {
+        const map = this.nullableMap;
+        if (!map) {
+            return true;
+        }
+
+        const resolution = map.resolution;
+        if (resolution == null || !this.parent.visibleInScale) {
+            return false;
+        }
+        return resolution >= this.minResolution && resolution < this.maxResolution;
     });
 
     /**
@@ -161,6 +180,40 @@ export class WMSSublayer extends AbstractLayerBase implements SublayerBaseType {
     }
 
     /**
+     * The minimum resolution (inclusive) at which this sublayer will be visible.
+     *
+     * Derived from the `MinScaleDenominator` in the service capabilities and the map's projection.
+     * `0` if there is no limit, or while the capabilities or the map are not available.
+     */
+    get minResolution(): number {
+        return this.#toResolution(this.#scaleDenominators.value.min) ?? 0;
+    }
+
+    /**
+     * The maximum resolution (exclusive) below which this sublayer will be visible.
+     *
+     * Derived from the `MaxScaleDenominator` in the service capabilities and the map's projection.
+     * `Infinity` if there is no limit, or while the capabilities or the map are not available.
+     */
+    get maxResolution(): number {
+        return this.#toResolution(this.#scaleDenominators.value.max) ?? Infinity;
+    }
+
+    /**
+     * Whether the sublayer and its parents are visible in the current map scale or not.
+     */
+    get visibleInScale(): boolean {
+        return this.#visibleInScale.value;
+    }
+
+    /**
+     * @internal
+     */
+    protected override [CHECK_EFFECTIVE_VISIBILITY](): boolean {
+        return super[CHECK_EFFECTIVE_VISIBILITY]() && this.visibleInScale;
+    }
+
+    /**
      * Called by the parent layer when it is attached to the map to attach all sublayers.
      *
      * @internal
@@ -226,8 +279,28 @@ export class WMSSublayer extends AbstractLayerBase implements SublayerBaseType {
         this.#loadInfo.value = loadInfo;
     }
 
+    /**
+     * Called by the parent layer once the capabilities have been loaded.
+     *
+     * @internal
+     */
+    [SET_SCALE_DENOMINATORS](scaleDenominators: ScaleDenominators): void {
+        this.#scaleDenominators.value = scaleDenominators;
+    }
+
     override setVisible(newVisibility: boolean): void {
         this.#visible.value = newVisibility;
+    }
+
+    // Uses the nominal meters per unit: a WMS server typically derives the scale from the
+    // requested box and image size, not from the point resolution at the map center.
+    #toResolution(denominator: number | undefined): number | undefined {
+        const projection = this.nullableMap?.projection;
+        if (denominator == null || !projection) {
+            return undefined;
+        }
+        const metersPerUnit = projection.getMetersPerUnit() ?? 1;
+        return (denominator * PIXEL_SIZE_IN_METERS) / metersPerUnit;
     }
 }
 

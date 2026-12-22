@@ -831,6 +831,13 @@ export class MapConfigProviderImpl implements MapConfigProvider {
 }
 ```
 
+A WMS sublayer follows the `MinScaleDenominator` and `MaxScaleDenominator` of the service capabilities.
+Its read-only `minResolution`, `maxResolution` and `visibleInScale` properties have the same meaning as on layers.
+A sublayer outside its scale range is not `effectivelyVisible`, but it stays part of the map request.
+The range of a parent layer or sublayer also restricts its children.
+With `fetchCapabilities: false`, sublayers have no scale limits.
+The WMS 1.1.1 `ScaleHint` is not supported.
+
 ##### GroupLayer
 
 A `GroupLayer` contains a list of layers (e.g. `SimpleLayer`, `WMSLayer` or nested `GroupLayer`).

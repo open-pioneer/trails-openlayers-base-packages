@@ -41,8 +41,10 @@ import { Sublayer } from "./unions";
 import { getAttributions } from "./wms/getAttributions";
 import { getBoundingBox } from "./wms/getBoundingBox";
 import { getLegendUrl } from "./wms/getLegendUrl";
+import { getScaleDenominators } from "./wms/getScaleDenominators";
 import {
     constructSublayers,
+    SET_SCALE_DENOMINATORS,
     SET_SUBLAYER_LOAD_INFO,
     WMSSublayer,
     WMSSublayerConfig
@@ -382,6 +384,14 @@ export class WMSLayer extends AbstractLayer {
         }
 
         this.#invalidSublayerNames.value = invalidSublayerNames;
+
+        for (const sublayer of this.#sublayers.getRecursiveLayers({
+            includeInternalLayers: true
+        })) {
+            if (sublayer.name) {
+                sublayer[SET_SCALE_DENOMINATORS](getScaleDenominators(capabilities, sublayer.name));
+            }
+        }
     }
 
     async #loadImage(imageWrapper: ImageWrapper, imageUrl: string): Promise<void> {
