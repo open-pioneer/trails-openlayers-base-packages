@@ -7,7 +7,6 @@ import { ImageTile } from "ol";
 import type { Extent } from "ol/extent";
 import WMTSCapabilities from "ol/format/WMTSCapabilities";
 import TileLayer from "ol/layer/Tile";
-import { transformExtent } from "ol/proj";
 import type TileSourceType from "ol/source/Tile";
 import WMTS, { optionsFromCapabilities, Options as WMTSSourceOptions } from "ol/source/WMTS";
 import Tile from "ol/Tile";
@@ -28,7 +27,7 @@ import {
 } from "./shared/internals";
 import { LayerConfig } from "./shared/LayerConfig";
 import { getAttributions } from "./wmts/getAttributions";
-import { BoundingBox, getBoundingBox } from "./wmts/getBoundingBox";
+import { getBoundingBox } from "./wmts/getBoundingBox";
 import { getLegendUrl } from "./wmts/getLegendUrl";
 
 /**
@@ -77,15 +76,15 @@ export class WMTSLayer extends AbstractLayer {
     #sourceOptions: Partial<WMTSSourceOptions>;
     #olSource = reactive<WMTS>();
     #legend = reactive<string | undefined>();
-    #capabilitiesBoundingBox = reactive<BoundingBox | undefined>();
+    // oxlint-disable-next-line @typescript-eslint/no-explicit-any
+    #capabilities = reactive<Record<string, any>>();
     #boundingBox = computed(() => {
-        const bbox = this.#capabilitiesBoundingBox.value;
         const projection = this.nullableMap?.projection;
-        if (!bbox || !projection) {
-            return undefined;
-        }
-        // Densified, so the extent still covers edges that curve in the map projection.
-        return transformExtent(bbox.extent, bbox.projection, projection, 8);
+        const capabilities = this.#capabilities.value;
+        const source = this.#olSource.value;
+        return projection && capabilities && source
+            ? getBoundingBox(capabilities, this.#name, source, projection)
+            : undefined;
     });
 
     #loadStarted = false;
@@ -157,15 +156,11 @@ export class WMTSLayer extends AbstractLayer {
     }
 
     /**
-     * The area for which the service provides content for this layer, in the projection of the map.
+     * The layer's bounding box from the service's capabilities, in the projection of the map.
      *
-     * The extent is read from the service's capabilities: the layer's `BoundingBox` in the tile matrix set's CRS,
-     * then its `WGS84BoundingBox`, then the `BoundingBox` of the tile matrix set.
-     * It is approximate and may be larger than the area that actually contains data.
-     * It is undefined while the capabilities are loading, when they declare none of these boxes,
-     * or when the layer is not part of a map.
+     * Falls back to the bounding box of the tile matrix set, which is often much larger.
      */
-    get boundingBox(): Extent | undefined {
+    override get boundingBox(): Extent | undefined {
         return this.#boundingBox.value;
     }
 
@@ -268,7 +263,7 @@ export class WMTSLayer extends AbstractLayer {
         const activeStyleId = source.getStyle();
         const legendUrl = getLegendUrl(capabilities, this.name, activeStyleId);
         this.#legend.value = legendUrl;
-        this.#capabilitiesBoundingBox.value = getBoundingBox(capabilities, this.#name, source);
+        this.#capabilities.value = capabilities;
     }
 
     async #loadTile(tile: Tile, tileUrl: string): Promise<void> {

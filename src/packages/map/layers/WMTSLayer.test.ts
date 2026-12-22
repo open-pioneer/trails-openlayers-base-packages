@@ -211,6 +211,34 @@ it("falls back to the WGS84 bounding box, transformed into the map projection", 
     expect(extent[3]).toBeCloseTo(maxY!);
 });
 
+it("skips a bounding box that cannot be represented in the map projection", async () => {
+    const capabilities = WMTS_CAPAS_WITH_LEGEND.replace(
+        /(<ows:WGS84BoundingBox>)[\s\S]*?(<\/ows:WGS84BoundingBox>)/,
+        "$1<ows:LowerCorner>-180 -90</ows:LowerCorner><ows:UpperCorner>180 90</ows:UpperCorner>$2"
+    ).replace(
+        "<ows:SupportedCRS>EPSG:25832</ows:SupportedCRS>",
+        `$&<ows:BoundingBox crs="EPSG:25832">
+            <ows:LowerCorner>200000 5200000</ows:LowerCorner>
+            <ows:UpperCorner>900000 6100000</ows:UpperCorner>
+        </ows:BoundingBox>`
+    );
+    const { layer, mapModel } = createLayer({
+        title: "foo",
+        name: "wmts_nw_landbedeckung",
+        matrixSet: "EPSG_25832_12",
+        url: SERVICE_URL,
+        fetch: fetchStaticCapas(capabilities),
+        attach: false
+    });
+    Object.assign(mapModel, { projection: getProjection("EPSG:25832") });
+    layer[ATTACH_TO_MAP](mapModel);
+    await vi.waitFor(() => {
+        expect(layer.loadState).toBe("loaded");
+    });
+
+    expect(layer.boundingBox).toEqual([200000, 5200000, 900000, 6100000]);
+});
+
 it("returns undefined for the bounding box if the capabilities declare no bounding box", async () => {
     const capabilities = WMTS_CAPAS_WITH_LEGEND.replace(
         /<ows:WGS84BoundingBox>[\s\S]*?<\/ows:WGS84BoundingBox>/,
