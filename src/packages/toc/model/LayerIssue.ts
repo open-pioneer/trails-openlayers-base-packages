@@ -64,7 +64,7 @@ export function getLayerIssues(layer: AnyLayer): LayerIssue[] {
         return issues;
     }
 
-    if (!isVisibleInScale(layer)) {
+    if (!layer.visibleInScale) {
         issues.push({
             severity: "info",
             kind: "not-visible-in-scale"
@@ -86,11 +86,6 @@ function getFailedLayer(layer: AnyLayer): AnyLayer | undefined {
         return layer.parentLayer;
     }
     return undefined;
-}
-
-function isVisibleInScale(layer: AnyLayer) {
-    const target = isSublayer(layer) ? layer.parentLayer : layer;
-    return target.visibleInScale;
 }
 
 /**
