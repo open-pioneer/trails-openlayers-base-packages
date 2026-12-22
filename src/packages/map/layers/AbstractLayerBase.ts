@@ -10,6 +10,7 @@ import {
     ReadonlyReactive
 } from "@conterra/reactivity-core";
 import { emit, emitter, EventSource } from "@conterra/reactivity-events";
+import type { Extent } from "ol/extent";
 import { v4 as uuid4v } from "uuid";
 import { MapModel } from "../model/MapModel";
 import { GroupLayerCollection } from "./group/GroupLayerCollection";
@@ -237,6 +238,17 @@ export abstract class AbstractLayerBase {
      * Note: this property may be expanded upon in the future, e.g. to support more variants than just image URLs.
      */
     abstract get legend(): string | undefined;
+
+    /**
+     * The bounding box of the layer's content, in the projection of the map.
+     *
+     * It comes from the service's metadata and may be larger than the area that contains data.
+     * Undefined while the metadata is loading, if no usable bounding box is declared,
+     * or if the layer is not part of a map.
+     */
+    get boundingBox(): Extent | undefined {
+        return undefined;
+    }
 
     /**
      * Returns true if this layer is visible within its layer hierarchy.

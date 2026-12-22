@@ -10,6 +10,7 @@ import {
     Resource
 } from "@open-pioneer/core";
 import { ImageWrapper } from "ol";
+import type { Extent } from "ol/extent";
 import WMSCapabilities from "ol/format/WMSCapabilities";
 import ImageLayer from "ol/layer/Image";
 import type ImageSource from "ol/source/Image";
@@ -22,6 +23,7 @@ import { MapModel } from "../model/MapModel";
 import { fetchText } from "../utils/fetch";
 import { INTERNAL_CONSTRUCTOR_TAG, InternalConstructorTag } from "../utils/InternalConstructorTag";
 import { AbstractLayer } from "./AbstractLayer";
+import { unionExtents } from "./shared/boundingBox";
 import {
     ATTACH_TO_MAP,
     ATTACH_TO_PARENT,
@@ -37,6 +39,7 @@ import { LayerConfig } from "./shared/LayerConfig";
 import { SublayersCollection } from "./shared/SublayersCollection";
 import { Sublayer } from "./unions";
 import { getAttributions } from "./wms/getAttributions";
+import { getBoundingBox } from "./wms/getBoundingBox";
 import { getLegendUrl } from "./wms/getLegendUrl";
 import {
     constructSublayers,
@@ -97,7 +100,19 @@ export class WMSLayer extends AbstractLayer {
 
     #loadStarted = false;
     // oxlint-disable-next-line @typescript-eslint/no-explicit-any
-    #capabilities: Record<string, any> | undefined;
+    #capabilities = reactive<Record<string, any>>();
+    #boundingBox = computed(() => {
+        const projection = this.nullableMap?.projection;
+        if (!projection) {
+            return undefined;
+        }
+        const sublayers = this.#sublayers[GET_RAW_SUBLAYERS]();
+        const capabilities = this.#capabilities.value;
+        return (
+            unionExtents(sublayers.map((sublayer) => sublayer.boundingBox)) ??
+            (capabilities && getBoundingBox(capabilities, undefined, projection))
+        );
+    });
     readonly #invalidSublayerNames = reactive<Set<string>>();
     readonly #abortController = new AbortController();
 
@@ -226,13 +241,22 @@ export class WMSLayer extends AbstractLayer {
      * Note: this property was never documented and has been exposed by accident.
      **/
     get capabilities() {
-        return this.#capabilities;
+        return this.#capabilities.value;
+    }
+
+    /**
+     * Covers the bounding boxes of all configured sublayers, visible or not.
+     * Falls back to the service's root layer.
+     * Undefined if `fetchCapabilities` is `false`.
+     */
+    override get boundingBox(): Extent | undefined {
+        return this.#boundingBox.value;
     }
 
     /** @internal */
     [ATTACH_TO_MAP](map: MapModel): void {
         super[ATTACH_TO_MAP](map);
-        for (const sublayer of this.#sublayers.getSublayers()) {
+        for (const sublayer of this.#sublayers[GET_RAW_SUBLAYERS]()) {
             sublayer[ATTACH_TO_MAP](map);
         }
 
@@ -242,7 +266,7 @@ export class WMSLayer extends AbstractLayer {
     /** @internal */
     [DETACH_FROM_MAP](): void {
         super[DETACH_FROM_MAP]();
-        for (const sublayer of this.#sublayers.getSublayers()) {
+        for (const sublayer of this.#sublayers[GET_RAW_SUBLAYERS]()) {
             sublayer[DETACH_FROM_MAP]();
         }
     }
@@ -322,7 +346,7 @@ export class WMSLayer extends AbstractLayer {
     #initializeWithMetadata(metadata: string) {
         const parser = new WMSCapabilities();
         const capabilities = parser.read(metadata);
-        this.#capabilities = capabilities;
+        this.#capabilities.value = capabilities;
 
         // Apply attributions from metadata if none are set.
         if (this.#source.getAttributions() == null) {

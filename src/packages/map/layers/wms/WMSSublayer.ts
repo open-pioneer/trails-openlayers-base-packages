@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2023-2025 Open Pioneer project (https://github.com/open-pioneer)
 // SPDX-License-Identifier: Apache-2.0
 
-import { Reactive, reactive } from "@conterra/reactivity-core";
+import { computed, Reactive, reactive } from "@conterra/reactivity-core";
+import type { Extent } from "ol/extent";
 import { MapModel } from "../../model/MapModel";
 import {
     assertInternalConstructor,
@@ -10,6 +11,7 @@ import {
 } from "../../utils/InternalConstructorTag";
 import type { LayerLoadInfo, LayerLoadState } from "../AbstractLayer";
 import { AbstractLayerBase } from "../AbstractLayerBase";
+import { unionExtents } from "../shared/boundingBox";
 import {
     ATTACH_TO_MAP,
     ATTACH_TO_PARENT,
@@ -21,6 +23,7 @@ import { LayerBaseConfig } from "../shared/LayerConfig";
 import { SublayerBaseType } from "../shared/SublayerBaseType";
 import { SublayersCollection } from "../shared/SublayersCollection";
 import { WMSLayer } from "../WMSLayer";
+import { getBoundingBox } from "./getBoundingBox";
 
 /**
  * Configuration options to construct the sublayers of a {@link WMSLayer}.
@@ -53,6 +56,21 @@ export class WMSSublayer extends AbstractLayerBase implements SublayerBaseType {
     #sublayers: SublayersCollection<WMSSublayer>;
     #visible: Reactive<boolean>;
     #loadInfo = reactive<LayerLoadInfo>("loaded");
+    #boundingBox = computed(() => {
+        const projection = this.nullableMap?.projection;
+        if (!projection) {
+            return undefined;
+        }
+        const capabilities = this.parentLayer.capabilities;
+        const ownBoundingBox =
+            this.#name && capabilities
+                ? getBoundingBox(capabilities, this.#name, projection)
+                : undefined;
+        return (
+            ownBoundingBox ??
+            unionExtents(this.#sublayers[GET_RAW_SUBLAYERS]().map((child) => child.boundingBox))
+        );
+    });
 
     /**
      * @internal
@@ -110,6 +128,15 @@ export class WMSSublayer extends AbstractLayerBase implements SublayerBaseType {
         return this.#legend.value;
     }
 
+    /**
+     * The bounding box of the layer with this {@link name} in the service's capabilities,
+     * or of its closest ancestor that declares one.
+     * Falls back to the bounding boxes of its children in the capabilities, then of the child sublayers.
+     */
+    override get boundingBox(): Extent | undefined {
+        return this.#boundingBox.value;
+    }
+
     get loadState(): LayerLoadState {
         const current = this.#loadInfo.value;
         if (typeof current === "string") {
@@ -150,7 +177,7 @@ export class WMSSublayer extends AbstractLayerBase implements SublayerBaseType {
     /** @internal */
     override [DETACH_FROM_MAP](): void {
         super[DETACH_FROM_MAP]();
-        for (const sublayer of this.#sublayers.getSublayers()) {
+        for (const sublayer of this.#sublayers[GET_RAW_SUBLAYERS]()) {
             sublayer[DETACH_FROM_MAP]();
         }
     }

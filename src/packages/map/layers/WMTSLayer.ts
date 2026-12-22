@@ -1,9 +1,10 @@
 // SPDX-FileCopyrightText: 2023-2025 Open Pioneer project (https://github.com/open-pioneer)
 // SPDX-License-Identifier: Apache-2.0
 
-import { batch, reactive } from "@conterra/reactivity-core";
+import { batch, computed, reactive } from "@conterra/reactivity-core";
 import { createLogger, deprecated, isAbortError } from "@open-pioneer/core";
 import { ImageTile } from "ol";
+import type { Extent } from "ol/extent";
 import WMTSCapabilities from "ol/format/WMTSCapabilities";
 import TileLayer from "ol/layer/Tile";
 import type TileSourceType from "ol/source/Tile";
@@ -26,6 +27,7 @@ import {
 } from "./shared/internals";
 import { LayerConfig } from "./shared/LayerConfig";
 import { getAttributions } from "./wmts/getAttributions";
+import { getBoundingBox } from "./wmts/getBoundingBox";
 import { getLegendUrl } from "./wmts/getLegendUrl";
 
 /**
@@ -74,6 +76,16 @@ export class WMTSLayer extends AbstractLayer {
     #sourceOptions: Partial<WMTSSourceOptions>;
     #olSource = reactive<WMTS>();
     #legend = reactive<string | undefined>();
+    // oxlint-disable-next-line @typescript-eslint/no-explicit-any
+    #capabilities = reactive<Record<string, any>>();
+    #boundingBox = computed(() => {
+        const projection = this.nullableMap?.projection;
+        const capabilities = this.#capabilities.value;
+        const source = this.#olSource.value;
+        return projection && capabilities && source
+            ? getBoundingBox(capabilities, this.#name, source, projection)
+            : undefined;
+    });
 
     #loadStarted = false;
 
@@ -141,6 +153,15 @@ export class WMTSLayer extends AbstractLayer {
     /** Legend URL from the service capabilities, if available. */
     override get legend(): string | undefined {
         return this.#legend.value;
+    }
+
+    /**
+     * The layer's bounding box from the service's capabilities, in the projection of the map.
+     *
+     * Falls back to the bounding box of the tile matrix set, which is often much larger.
+     */
+    override get boundingBox(): Extent | undefined {
+        return this.#boundingBox.value;
     }
 
     override get sublayers(): undefined {
@@ -242,6 +263,7 @@ export class WMTSLayer extends AbstractLayer {
         const activeStyleId = source.getStyle();
         const legendUrl = getLegendUrl(capabilities, this.name, activeStyleId);
         this.#legend.value = legendUrl;
+        this.#capabilities.value = capabilities;
     }
 
     async #loadTile(tile: Tile, tileUrl: string): Promise<void> {
