@@ -29,7 +29,7 @@ export class MapConfigProviderImpl implements MapConfigProvider {
             layers: [
                 layerFactory.create({
                     type: SimpleLayer,
-                    title: "OpenStreetMaps",
+                    title: "OpenStreetMap",
                     visible: true,
                     isBaseLayer: true,
                     olLayer: new TileLayer({
