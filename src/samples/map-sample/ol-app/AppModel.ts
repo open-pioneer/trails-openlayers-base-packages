@@ -413,7 +413,7 @@ function createBaseLayers(layerFactory: LayerFactory) {
         }),
         layerFactory.create({
             type: SimpleLayer,
-            title: "OpenStreetMaps",
+            title: "OpenStreetMap",
             visible: false,
             isBaseLayer: true,
             olLayer: new TileLayer({
