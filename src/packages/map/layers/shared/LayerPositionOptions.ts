@@ -11,6 +11,52 @@ import { Layer } from "../unions";
 export type AddLayerOptions = AddLayerOptionsTopBottom | AddLayerOptionsAboveBelow;
 
 /**
+ * These options specify the new position of a top level operational layer moved with `LayerCollection.moveLayer()`.
+ *
+ * @group Layer Utilities
+ **/
+export type MoveLayerOptions = MoveLayerOptionsTopBottom | MoveLayerOptionsAboveBelow;
+
+/**
+ * @group Layer Utilities
+ */
+export interface MoveLayerOptionsTopBottom {
+    /**
+     * Where to move the layer.
+     *
+     * - "top": Move the layer _above_ all other *normal* operational layers (note: still below `"topmost"` layers).
+     * - "bottom": Move the layer _below_ all other operational layers.
+     * - "topmost": Move the layer _above_ all other topmost layers.
+     */
+    at: "top" | "bottom" | "topmost";
+}
+
+/**
+ * @group Layer Utilities
+ */
+export interface MoveLayerOptionsAboveBelow {
+    /**
+     * Where to move the layer.
+     *
+     * - "above": Move the layer _above_ the specified `reference` layer.
+     * - "below": Move the layer _below_ the specified `reference` layer.
+     *
+     * The layer becomes a topmost layer if the reference is a topmost layer, and a normal operational layer otherwise.
+     */
+    at: "above" | "below";
+
+    /**
+     * The layer that serves as a reference point for the move.
+     *
+     * Can be specified either as a layer object or an `id`.
+     *
+     * The reference must be a top level operational layer in the layer collection.
+     * Otherwise an error will be thrown.
+     */
+    reference: Layer | string;
+}
+
+/**
  * @group Layer Utilities
  */
 export interface AddLayerOptionsBase {
